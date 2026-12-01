@@ -33,6 +33,10 @@ const NO_PEN: &str = "a track with no usable aperture is not drawn";
 const NO_ROUND_PEN: &str = "an arc with no round pen is not drawn";
 const OBROUND_PEN: &str =
     "a track with an obround pen is drawn with the rectangle that holds the pen";
+const IMAGE_NOT_APPLIED: &str =
+    "the offset, scale, mirror, turn or axis exchange of the whole image is not applied";
+const STRETCHED_NOT_DRAWN: &str =
+    "an image scale that differs between the axes is not drawn on tracks and arcs";
 
 /// How a layer is composed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,11 +71,16 @@ fn note(scene: &mut Scene, text: &str) {
 /// The shapes of a Gerber layer: composed when the file needs it, and with the copies of its repeats in any case.
 pub fn gerber_scene(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Scene {
     let expanded = crate::repeat::expand(file, compose.max_repeated);
-    let mut scene = if compose.enabled && needs_composition(&expanded) {
+    let composing = compose.enabled && needs_composition(&expanded);
+    let mut scene = if composing {
         composed(&expanded, options, compose)
     } else {
         from_gerber_with(&expanded, options)
     };
+    // only the composition puts the offset, scale, mirror, turn and exchange of axes of the image in place
+    if !composing && !file.image.is_identity() {
+        note(&mut scene, IMAGE_NOT_APPLIED);
+    }
     if file.image.negative {
         note(&mut scene, "a negative image is drawn as positive");
     }
@@ -118,10 +127,12 @@ fn flash_needs(file: &GerberFile, aperture: &Aperture) -> bool {
     }
 }
 
-/// What the transforms of the apertures (`LM`, `LR`, `LS`) would change in a track and is not applied to it.
+/// What the transforms of the apertures (`LM`, `LR`, `LS`) would change in a track and is not applied to it, and what a scale of the image (`SF`) that differs between the axes
+/// would change in a track or an arc: a round pen would not stay round, nor an arc part of a circle.
 fn tracks_under_transforms(file: &GerberFile, commands: &[Command], scene: &mut Scene) {
     let (mut aperture, mut mirror, mut rotation, mut scale, mut region) =
         (None, Mirror::None, 0.0, 1.0, false);
+    let stretched = (file.image.scale.0.abs() - file.image.scale.1.abs()).abs() > 1e-12;
     for c in commands {
         match &c.op {
             Operation::SelectAperture(n) => aperture = file.apertures.get(n),
@@ -130,8 +141,16 @@ fn tracks_under_transforms(file: &GerberFile, commands: &[Command], scene: &mut 
             Operation::LoadScale(s) => scale = *s,
             Operation::RegionStart => region = true,
             Operation::RegionEnd => region = false,
-            Operation::Line { .. } | Operation::Arc { .. } if !region => {
+            Operation::Line { .. } | Operation::Arc { .. } => {
                 let round = matches!(aperture, Some(Aperture::Circle { .. }));
+                let arc = matches!(c.op, Operation::Arc { .. });
+                if stretched && (arc || (!region && round)) {
+                    note(scene, STRETCHED_NOT_DRAWN);
+                }
+                // the transforms of the apertures change nothing in the contour of a region
+                if region {
+                    continue;
+                }
                 if scale != 1.0 {
                     note(scene, "a scale of the apertures is not drawn");
                 }
