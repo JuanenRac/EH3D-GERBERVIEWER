@@ -72,3 +72,33 @@ fn the_limit_is_a_setting_with_a_range() {
     assert_eq!(s.step_repeat_max_commands, 0);
     assert!(Settings::parse("step_repeat_max_commands = 10000001\n").is_err());
 }
+
+#[test]
+fn the_holes_are_held_against_the_copper_whatever_the_order_of_the_layers() {
+    use eh3d_gerberviewer::align::{copper_index, role_of, Role};
+    let silk = eh3d_parser_gerber::parse("%TF.FileFunction,Legend,Top*%\n%MOMM*%\nM02*\n");
+    assert_eq!(role_of("board.gbr", &silk.attributes), Role::Other);
+    for (name, role) in [
+        ("board.gtl", Role::Copper),
+        ("board.g2", Role::Copper),
+        ("board-F_Cu.gbr", Role::Copper),
+        ("board.gto", Role::Other),
+        ("board-Edge_Cuts.gbr", Role::Other),
+        ("board.gbr", Role::Unknown),
+    ] {
+        assert_eq!(role_of(name, &[]), role, "{name}");
+    }
+    assert_eq!(
+        copper_index(&[Role::Other, Role::Unknown, Role::Copper], true),
+        Some(2)
+    );
+    assert_eq!(copper_index(&[Role::Other, Role::Unknown], true), Some(1));
+    assert_eq!(copper_index(&[Role::Other], true), None);
+    assert_eq!(copper_index(&[Role::Other, Role::Copper], false), Some(0));
+    assert!(Settings::default().copper_layer_by_role);
+    assert!(
+        !Settings::parse("copper_layer_by_role = no\n")
+            .unwrap()
+            .copper_layer_by_role
+    );
+}

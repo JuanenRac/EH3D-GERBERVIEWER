@@ -2,7 +2,9 @@
 //! checking, what was last said to the person and the zoom of the picture. The screen (`gui`, built with the `gui` feature) only draws this and passes on what the person does,
 //! so everything here is tested as plain code.
 
-use crate::align::{all_empty, compare_boxes, holes_outside, no_holes, slots_outside};
+use crate::align::{
+    all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
+};
 use crate::draw::Drawing;
 use crate::eh3dfile::{self, JobFile};
 use crate::lang::{fill, Lang, Msg};
@@ -234,6 +236,8 @@ pub struct LayerView {
     pub name: String,
     /// A drill file (its holes are drawn and checked against the copper).
     pub drill: bool,
+    /// What the file or its name says the layer is.
+    pub role: Role,
     pub scene: Scene,
     pub drawing: Drawing,
     pub rgb: (u8, u8, u8),
@@ -380,6 +384,7 @@ pub fn layer_from_bytes(
     max_repeated: usize,
 ) -> Result<LayerView, String> {
     let text = String::from_utf8_lossy(bytes);
+    let mut role = Role::Other;
     let (scene, drill, errors, warnings) = if drill || looks_like_drill(&text) {
         let file = eh3d_parser_excellon::parse(&text);
         let errors = file
@@ -395,6 +400,7 @@ pub fn layer_from_bytes(
         )
     } else {
         let file = eh3d_parser_gerber::parse(&text);
+        role = role_of(&name, &file.attributes);
         let errors = file
             .diagnostics
             .iter()
@@ -422,6 +428,7 @@ pub fn layer_from_bytes(
         path: path.to_path_buf(),
         name,
         drill,
+        role,
         scene,
         drawing,
         rgb,
@@ -1005,7 +1012,11 @@ impl Window {
             findings.extend(no_holes(&holes.scene, &holes.name));
         }
         let mut holes_checked = false;
-        if let Some(copper) = self.layers.iter().find(|l| !l.drill) {
+        let layers: Vec<&LayerView> = self.layers.iter().filter(|l| !l.drill).collect();
+        let roles: Vec<Role> = layers.iter().map(|l| l.role).collect();
+        if let Some(copper) =
+            copper_index(&roles, self.settings.copper_layer_by_role).map(|i| layers[i])
+        {
             for holes in self.layers.iter().filter(|l| l.drill) {
                 holes_checked = true;
                 findings.extend(holes_outside(&copper.scene, &holes.scene, &holes.name));

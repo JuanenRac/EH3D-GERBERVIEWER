@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The holes are checked against the copper:** `check` and the window held the holes against the first layer given, so with a legend or a solder mask first the answer was about the wrong layer. The copper layer is now told by the attribute `.FileFunction` of the file or by its name; a layer nothing identifies is taken as before, and when every layer is known not to be copper the holes are not checked and `check` says so. `copper_layer_by_role = no` takes the first layer again.
+- **1 more test** of the Rust code, for the above.
+
 - **Step and repeat is drawn:** a panel made with step and repeat showed only the first board, so the copper of every other copy was missing from the picture, the measures and the checks. Every copy is now drawn at its place. The new setting `step_repeat_max_commands` (1000000) limits how many commands the copies may make; a block that would pass it, or any block with 0, is drawn once and said as not drawn exactly, as before. `--config FILE` is now also taken by `render`, `info`, `measure` and `check`.
 - **5 more tests** of the Rust code, for the above.
 

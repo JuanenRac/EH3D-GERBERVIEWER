@@ -115,3 +115,57 @@ pub fn holes_outside(copper: &Scene, holes: &Scene, layer: &str) -> Vec<Finding>
         })
         .collect()
 }
+
+/// What a layer is, as far as its file or its name says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Copper,
+    /// A solder mask, a legend, a paste, an outline: not copper.
+    Other,
+    /// Nothing says what it is.
+    Unknown,
+}
+
+/// The role of a Gerber layer: what its attribute `.FileFunction` says and, without it, what its name says (the extensions of the usual programs and the names KiCad writes).
+pub fn role_of(name: &str, attributes: &[eh3d_parser_gerber::Attribute]) -> Role {
+    let function = attributes
+        .iter()
+        .find(|a| a.kind == "TF" && a.name == ".FileFunction")
+        .and_then(|a| a.values.first());
+    if let Some(function) = function {
+        return match function.trim() {
+            "Copper" => Role::Copper,
+            "Soldermask" | "Legend" | "Paste" | "Profile" | "Glue" => Role::Other,
+            _ => Role::Unknown,
+        };
+    }
+    let lower = name.to_ascii_lowercase();
+    let extension = lower.rsplit_once('.').map_or("", |(_, e)| e);
+    let inner = extension
+        .strip_prefix('g')
+        .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    if matches!(extension, "gtl" | "gbl") || inner || lower.contains("_cu.") {
+        return Role::Copper;
+    }
+    let other = ["_mask.", "_silks.", "_silkscreen.", "_paste.", "edge_cuts."];
+    if matches!(
+        extension,
+        "gts" | "gbs" | "gto" | "gbo" | "gtp" | "gbp" | "gko" | "gm1"
+    ) || other.iter().any(|o| lower.contains(o))
+    {
+        return Role::Other;
+    }
+    Role::Unknown
+}
+
+/// The layer the holes are held against, among the layers that are not drill files: the first one that is copper, or the first one that nothing identifies. None when every layer
+/// is known to be something else. With `by_role` off it is the first layer, whatever it is.
+pub fn copper_index(roles: &[Role], by_role: bool) -> Option<usize> {
+    if !by_role {
+        return (!roles.is_empty()).then_some(0);
+    }
+    roles
+        .iter()
+        .position(|r| *r == Role::Copper)
+        .or_else(|| roles.iter().position(|r| *r == Role::Unknown))
+}
