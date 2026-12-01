@@ -7,10 +7,10 @@ mod cli_args;
 use eh3d_gerberviewer::align::{
     all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
 };
+use eh3d_gerberviewer::compose::{gerber_scene, Compose};
 use eh3d_gerberviewer::eh3dfile;
 use eh3d_gerberviewer::gap::layer_gap;
 use eh3d_gerberviewer::measure::{min_clearance, min_track_width, pad_centres};
-use eh3d_gerberviewer::repeat::gerber_scene;
 use eh3d_gerberviewer::ruler::{ruler, Unit};
 use eh3d_gerberviewer::scene::{from_excellon, Scene, SceneOptions};
 use eh3d_gerberviewer::settings::Settings;
@@ -28,7 +28,7 @@ struct Reading {
     max_bytes: usize,
     /// The largest distance, in mm, between an arc and the polygon drawn for it.
     arc_tolerance_mm: f64,
-    max_repeated: usize,
+    compose: Compose,
 }
 
 /// The language of the person from the variables of the system (`en`, `es`, `de`, `fr`, `it`, `ja`, `zh`, `pt`); English when it is none of them.
@@ -83,10 +83,11 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
   eh3d-gerberview [gui] [LAYER...]                                       the window (a build with --features gui): with no arguments, or with a single layer, it opens; the commands above never open it
   eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
-render, check, measure, ruler and gap write on the error output what a layer is not drawn exactly (clear polarity, step and repeat, macro apertures) or may be missing (a file with
+render, check, measure, ruler and gap write on the error output what a layer is not drawn exactly (a repeat past its limit, a macro that cannot be read) or may be missing (a file with
 no end command or no units); with --exact render and check refuse to go on when there is any, and gap --min does not pass when copper may be missing.
 
-Step and repeat blocks are drawn as their copies. render, info, measure, check, ruler and gap read the settings of --config FILE (step_repeat_max_commands limits the copies).
+Step and repeat blocks are drawn as their copies; clear polarity, block apertures, aperture holes and macro primitives that clear are composed (compose_layers = no lists them
+as not drawn). render, info, measure, check, ruler and gap read the settings of --config FILE (step_repeat_max_commands limits the copies).
 
 Every command also takes --max-bytes N (the largest file read, 268435456 by default; a larger one is refused before it is read) and --arc-tolerance MM (how closely
 arcs are followed, 0.005 by default).
@@ -216,7 +217,7 @@ fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool, Role), String> 
             &SceneOptions {
                 arc_tolerance_mm: opts.arc_tolerance_mm,
             },
-            opts.max_repeated,
+            &opts.compose,
         );
         if eh3d_gerberviewer::doubtful(&file.diagnostics) {
             scene.notes.push(DOUBT.to_string());
@@ -321,7 +322,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let mut opts = Reading {
         max_bytes: max_bytes as usize,
         arc_tolerance_mm,
-        max_repeated: eh3d_gerberviewer::repeat::DEFAULT_MAX_COMMANDS,
+        compose: Compose::default(),
     };
     if let Some(o) = args
         .iter()
@@ -356,7 +357,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "render" | "info" | "measure" | "check" | "ruler" | "gap"
     ) {
         let settings = settings_of(&mut args)?;
-        opts.max_repeated = settings.step_repeat_max_commands;
+        opts.compose = settings.compose();
         configured = Some(settings);
     }
     match cmd.as_str() {
@@ -671,12 +672,7 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
             let arc = eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM;
             let mut layers = Vec::new();
             for f in &job {
-                let view = job_layer(
-                    f,
-                    lang,
-                    arc,
-                    eh3d_gerberviewer::repeat::DEFAULT_MAX_COMMANDS,
-                )?;
+                let view = job_layer(f, lang, arc, Compose::default())?;
                 for (d, count) in &view.warnings {
                     eprintln!(
                         "{}: line {}: warning: {} [{}] (x{count})",

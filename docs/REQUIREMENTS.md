@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because nothing of this program has been compared with a collection of real boards.
 
-The register has 42 requirements: 35 implemented, 5 prototype, 2 planned and 0 validated. By progress: 35 done, 5 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 44 requirements: 37 implemented, 5 prototype, 2 planned and 0 validated. By progress: 37 done, 5 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -24,7 +24,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | GRBV-003 | A track drawn with a rectangular pen is the swept rectangle and not a line with round ends. | implemented | done | host-test | `viewer::a_track_with_a_rectangular_pen_is_the_swept_rectangle` | - |
 | GRBV-004 | The holes of a drill file are discs of the diameter of their tool. | implemented | done | host-test | `viewer::the_holes_of_a_drill_file_are_discs` | - |
 | GRBV-005 | A text that starts with the drill header is a drill file whatever its name is. | implemented | done | host-test | `more::a_text_that_starts_with_the_excellon_header_is_a_drill_file_whatever_its_name_is` | - |
-| GRBV-006 | What is not drawn exactly is said once, and `exact` refuses it. | implemented | done | host-test | `exact::render_says_what_is_not_drawn_exactly_and_exact_refuses` | Clear polarity, step and repeat and macro apertures are listed, not drawn. |
+| GRBV-006 | What is not drawn exactly is said once, and `exact` refuses it. | implemented | done | host-test | `exact::render_says_what_is_not_drawn_exactly_and_exact_refuses` | A macro that cannot be read, a repeat or a composition past its limit and a negative image are listed, not drawn. |
 | GRBV-007 | The picture is an SVG with one group per layer, the same every time, with y up. | implemented | done | host-test | `viewer::the_picture_is_valid_looking_svg_with_one_group_per_layer` | - |
 | GRBV-008 | The name of a layer cannot break out of the attribute, and a bad colour is grey. | implemented | done | host-test | `viewer::the_name_of_a_layer_cannot_break_out_of_the_attribute` | - |
 | GRBV-009 | A picture is written whole, no temporary file stays and it is never written over a layer. | implemented | done | host-test | `atomic::a_picture_is_written_whole_and_no_temporary_file_stays` | - |
@@ -84,5 +84,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | GRBV-038 | `check` does not call empty layers lined up, and a slot outside the copper and a drill file with no hole are findings. | implemented | done | host-test | `doubts::a_slot_outside_the_copper_and_a_drill_file_with_no_hole_are_findings` | The copper is taken by its box. |
 | GRBV-039 | A file that may be cut or has no units is said in the window and refused by `--exact`. | implemented | done | host-test | `doubts::the_window_says_that_a_file_may_be_cut` | The details of a warning are the English ones of the reader. |
 | GRBV-040 | `gap --min` does not pass when copper may be missing from the shapes of a layer. | implemented | done | host-test | `doubts::a_gap_that_is_big_only_because_something_was_left_out_does_not_pass` | - |
-| GRBV-041 | A step and repeat is drawn as all its copies, and one past the limit is drawn once and said. | implemented | done | host-test | `step_repeat::every_copy_of_a_step_and_repeat_is_drawn_at_its_place` | Only dark drawing; clear polarity inside a block is still drawn as dark. |
+| GRBV-041 | A step and repeat is drawn as all its copies, and one past the limit is drawn once and said. | implemented | done | host-test | `step_repeat::every_copy_of_a_step_and_repeat_is_drawn_at_its_place` | Past the limit the block is drawn once. |
 | GRBV-042 | The holes are held against the layer that is copper, whatever the order the layers are given in. | implemented | done | host-test | `step_repeat::the_holes_are_held_against_the_copper_whatever_the_order_of_the_layers` | Only the first copper layer is looked at; a file with neither attribute nor a usual name is taken as before. |
+| GRBV-043 | Clear polarity takes copper away in the order of the file, and a block aperture is drawn at each flash. | implemented | done | host-test | `compose::a_clear_flash_makes_a_hole_in_the_copper` | A cut shape is a region and is not in the narrowest track; past `compose_max_cuts` or the corners the booleans take, the clear shape is said as not drawn. |
+| GRBV-044 | Aperture holes, polygon apertures and macro primitives that clear, moire and thermal are drawn as they are. | implemented | done | host-test | `compose::a_hole_of_a_macro_or_of_an_aperture_does_not_take_the_copper_under_it` | Circles that are cut or cut others are polygons within the arc tolerance; not compared with real boards. |

@@ -286,6 +286,19 @@
             "zh": "步进重复的副本：在生成图形之前展开",
             "pt": "as cópias de uma repetição, escritas antes de criar as formas"
           }
+        },
+        {
+          "name": "compose.rs",
+          "desc": {
+            "en": "a layer composed in order: clear polarity, block apertures, holes and macros",
+            "es": "una capa compuesta en orden: polaridad clara, bloques, agujeros y macros",
+            "de": "eine Lage der Reihe nach zusammengesetzt: Clear, Blöcke, Löcher und Makros",
+            "fr": "une couche composée dans l'ordre : polarité claire, blocs, trous et macros",
+            "it": "un livello composto in ordine: polarità chiara, blocchi, fori e macro",
+            "ja": "順に合成したレイヤー：クリア極性、ブロック、穴、マクロ",
+            "zh": "按顺序合成的图层：清除极性、块光圈、孔和宏",
+            "pt": "uma camada composta por ordem: polaridade clara, blocos, furos e macros"
+          }
         }
       ]
     },
@@ -435,6 +448,19 @@
             "ja": "ステップ＆リピートのテスト：コピー、上限、注記",
             "zh": "步进重复测试：副本、上限和提示",
             "pt": "testes da repetição: cópias, limite e notas"
+          }
+        },
+        {
+          "name": "compose.rs",
+          "desc": {
+            "en": "tests of the composition: cuts, holes, blocks, macros and limits",
+            "es": "pruebas de la composición: cortes, huecos, bloques, macros y límites",
+            "de": "Tests des Zusammensetzens: Schnitte, Löcher, Blöcke, Makros und Grenzen",
+            "fr": "tests de la composition : découpes, trous, blocs, macros et limites",
+            "it": "test della composizione: tagli, fori, blocchi, macro e limiti",
+            "ja": "合成のテスト：切り抜き、穴、ブロック、マクロ、上限",
+            "zh": "合成测试：切割、孔、块、宏和限制",
+            "pt": "testes da composição: cortes, furos, blocos, macros e limites"
           }
         }
       ]

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Clear polarity takes copper away (fix):** every clear shape was drawn as copper, so a pour with clearances showed as solid and the measures and checks were made on copper that is not there. The layer is now composed in the order of the file; a shape that is cut becomes a region, with each hole joined to its outline by a slit of no width.
+- **Block apertures are drawn (fix):** a flash of a block aperture was left out. Its content is placed at each flash, a clear flash turning the polarity of everything in it, and `LM`, `LR` and `LS` apply to the flashes.
+- **Apertures as they are (fix):** the hole of an aperture is no longer filled, a polygon aperture has its corners instead of the circle round them, and macro primitives that clear, moire and thermal are drawn. A hole of an aperture takes nothing from the copper under it. The image parameters (offset, scale, mirror, rotation, exchange of axes), which were ignored in silence, are applied, and a negative image is said as not drawn exactly.
+- New settings `compose_layers` (yes; `no` draws as before and lists what is left out), `compose_max_items` (1000000) and `compose_max_cuts` (100000): past a limit what is left is said as not drawn exactly. Files that need none of this are drawn as before.
+- **13 more tests** of the Rust code, for the above.
+
 - **The holes are checked against the copper:** `check` and the window held the holes against the first layer given, so with a legend or a solder mask first the answer was about the wrong layer. The copper layer is now told by the attribute `.FileFunction` of the file or by its name; a layer nothing identifies is taken as before, and when every layer is known not to be copper the holes are not checked and `check` says so. `copper_layer_by_role = no` takes the first layer again.
 - **1 more test** of the Rust code, for the above.
 

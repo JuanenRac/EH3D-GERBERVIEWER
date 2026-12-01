@@ -16,7 +16,7 @@ const NO_HOLE: &str = "M48\nMETRIC\nT1C0.8\n%\nM30\n";
 const PAD: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.4*%\nD10*\nX500000Y500000D03*\nM02*\n";
 // a pad far away and a flash of a macro aperture that is not drawn
 const MACRO_LOST: &str =
-    "%FSLAX24Y24*%\n%MOMM*%\n%AMODD*7,0,0,1.0,0.5,0.1,0*%\n%ADD10C,0.4*%\n%ADD11ODD*%\nD10*\nX00000Y00000D03*\nD11*\nX495000Y500000D03*\nM02*\n";
+    "%FSLAX24Y24*%\n%MOMM*%\n%AMODD*99,1,1.0*%\n%ADD10C,0.4*%\n%ADD11ODD*%\nD10*\nX00000Y00000D03*\nD11*\nX495000Y500000D03*\nM02*\n";
 
 fn file(name: &str, text: &str) -> PathBuf {
     let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("doubts-{name}"));

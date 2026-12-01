@@ -9,7 +9,7 @@ The viewer of the suite for the files that come from a board design: it reads th
 ## What it does
 
 * Reads pads (round, rectangular, obround), tracks with their width, regions and arcs, all in millimetres whatever the units of the file; the holes of a drill file become discs of the diameter of their tool.
-* Tells a drill file by its header, whatever its extension is, and lists once each what cannot be drawn exactly (clear polarity, step and repeat, macro apertures); with `--exact` such a file is refused.
+* Tells a drill file by its header, whatever its extension is, and lists once each what cannot be drawn exactly (a macro that cannot be read, a repeat or a composition past its limit, a negative image); with `--exact` such a file is refused.
 * Draws the layers as an SVG with a colour from the extension of each file, a transparency and the board seen from above, and writes it whole and never over a layer.
 * Measures the narrowest track, the distance between two pads and the smallest gap between round pads and tracks, and checks that the layers line up and that the holes are inside the copper.
 * Refuses a file over a size limit before reading it, and every error comes back as a message with an exit code that tells the kind of mistake.
@@ -19,7 +19,7 @@ The viewer of the suite for the files that come from a board design: it reads th
 
 * No decision about a machine: it does not move anything and does not make a toolpath (that is ISOCAM).
 * No editing of the layers and no writing of a Gerber or a drill file.
-* No exact drawing of what is not simple yet: clear polarity, step and repeat and macro apertures are listed, not drawn (see `NOT_YET.md`).
+* No exact drawing of a negative image, nor of a scale, mirror or rotation of the apertures on tracks: they are listed, not drawn (see `NOT_YET.md`).
 * No measure of the gap between rectangular pads or regions yet.
 * No claim that anything was proven with real boards: the evidence of every capability is `simulator` or `host-test`.
 
