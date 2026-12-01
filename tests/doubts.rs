@@ -68,7 +68,7 @@ fn render_and_check_with_exact_refuse_a_file_that_may_be_cut() {
     let (code, _, e) = run(&["render", text(&svg), text(&cut), "--exact"]);
     assert_eq!(code, Some(1), "{e}");
     assert!(e.contains("may be cut short"), "{e}");
-    assert_eq!(run(&["check", text(&cut), "--exact"]).0, Some(1));
+    assert_eq!(run(&["check", text(&cut), "--exact"]).0, Some(2));
     // without --exact they go on and say it
     let (code, _, e) = run(&["render", text(&svg), text(&cut)]);
     assert_eq!(code, Some(0), "{e}");
@@ -79,7 +79,7 @@ fn render_and_check_with_exact_refuse_a_file_that_may_be_cut() {
 fn two_empty_layers_do_not_line_up() {
     let (a, b) = (file("empty-a.gtl", EMPTY), file("empty-b.gbl", EMPTY));
     let (code, out, e) = run(&["check", text(&a), text(&b)]);
-    assert_eq!(code, Some(1), "{out}{e}");
+    assert_eq!(code, Some(2), "{out}{e}");
     assert!(
         e.contains("has nothing to draw") && !out.contains("line up"),
         "{out}{e}"
@@ -91,11 +91,11 @@ fn a_slot_outside_the_copper_and_a_drill_file_with_no_hole_are_findings() {
     let board = file("board.gtl", BOARD);
     let slot = file("slot.drl", FAR_SLOT);
     let (code, out, e) = run(&["check", text(&board), text(&slot)]);
-    assert_eq!(code, Some(1), "{out}{e}");
+    assert_eq!(code, Some(2), "{out}{e}");
     assert!(e.contains("the slot of 0.80 mm"), "{e}");
     let none = file("none.drl", NO_HOLE);
     let (code, out, e) = run(&["check", text(&board), text(&none)]);
-    assert_eq!(code, Some(1), "{out}{e}");
+    assert_eq!(code, Some(2), "{out}{e}");
     assert!(e.contains("has no hole and no slot"), "{e}");
     let mut w = Window::new(Lang::En);
     assert!(w.add_layer(&board));
@@ -157,4 +157,33 @@ fn a_drill_file_read_by_supposing_its_format_is_doubtful() {
         ]);
         assert_eq!(code, Some(1), "{name}: {e}");
     }
+}
+
+#[test]
+fn a_check_with_a_part_that_could_not_be_looked_at_is_inconclusive() {
+    let cut = file("cut-check.gtl", CUT);
+    let mask = file("only-mask.gts", PAD);
+    let holes = file(
+        "mask-holes.drl",
+        "M48\nMETRIC\nT1C0.2\n%\nT1\nX050.000Y050.000\nM30\n",
+    );
+    let old = file("exit-zero.cfg", "inconclusive_exit_zero = yes\n");
+    // a file that may be cut, and holes with no copper layer to hold them against
+    for layers in [[text(&cut), text(&cut)], [text(&mask), text(&holes)]] {
+        let (code, out, e) = run(&["check", layers[0], layers[1]]);
+        assert_eq!(code, Some(2), "{out}{e}");
+        assert!(
+            out.contains("Inconclusive") || out.contains("No concluyente"),
+            "{out}{e}"
+        );
+        assert!(e.contains("not conclusive"), "{e}");
+        let (code, out, e) = run(&["check", layers[0], layers[1], "--config", text(&old)]);
+        assert_eq!(code, Some(0), "{out}{e}");
+    }
+    let mut w = Window::new(Lang::En);
+    assert!(w.add_layer(&cut));
+    assert!(w.add_layer(&file("cut-check-2.gtl", CUT)));
+    assert!(w.check());
+    assert!(w.report.contains(&Report::Inconclusive), "{:?}", w.report);
+    assert!(!w.report.contains(&Report::Lined), "{:?}", w.report);
 }

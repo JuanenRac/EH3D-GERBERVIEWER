@@ -757,7 +757,7 @@ fn the_command_line_fails_with_one_line_per_finding_when_a_hole_is_outside_the_c
     )
     .unwrap();
     let (c, _, e) = viewer(&["check", top.to_str().unwrap(), drill.to_str().unwrap()]);
-    assert_eq!(c, Some(1));
+    assert_eq!(c, Some(2));
     assert_eq!(
         e.lines()
             .filter(|l| l.contains("is not inside the copper"))
@@ -824,7 +824,7 @@ fn check_says_when_there_are_no_layers_to_compare_and_measure_refuses_extra_argu
     let (t, d) = (top.to_str().unwrap(), drill.to_str().unwrap());
     // only a drill file: nothing was compared and it must not claim that the layers line up
     let (c, o, _) = viewer(&["check", d]);
-    assert_eq!(c, Some(0));
+    assert_eq!(c, Some(2));
     assert!(
         o.contains("no layers to compare") && o.contains("nothing was checked"),
         "{o}"
