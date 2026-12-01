@@ -14,6 +14,13 @@ fn clear_layer(name: &str) -> String {
     path
 }
 
+/// Clear polarity is composed by default; with the setting off it is listed as before.
+fn not_composed() -> String {
+    let path = format!("{}/exact_not_composed.cfg", env!("CARGO_TARGET_TMPDIR"));
+    std::fs::write(&path, "compose_layers = no\n").unwrap();
+    path
+}
+
 fn run(args: &[&str]) -> (bool, String) {
     let out = Command::new(BIN).args(args).output().expect("it runs");
     (
@@ -27,11 +34,12 @@ fn render_says_what_is_not_drawn_exactly_and_exact_refuses() {
     let layer = clear_layer("exact_render");
     let svg = format!("{}/exact_render.svg", env!("CARGO_TARGET_TMPDIR"));
     let _ = std::fs::remove_file(&svg);
-    let (ok, err) = run(&["render", &svg, &layer]);
+    let config = not_composed();
+    let (ok, err) = run(&["render", &svg, &layer, "--config", &config]);
     assert!(ok, "{err}");
     assert!(err.contains("clear polarity is drawn as dark"), "{err}");
     std::fs::remove_file(&svg).unwrap();
-    let (ok, err) = run(&["render", &svg, &layer, "--exact"]);
+    let (ok, err) = run(&["render", &svg, &layer, "--exact", "--config", &config]);
     assert!(!ok);
     assert!(err.contains("not drawn exactly"), "{err}");
     assert!(!std::path::Path::new(&svg).exists());
@@ -40,10 +48,11 @@ fn render_says_what_is_not_drawn_exactly_and_exact_refuses() {
 #[test]
 fn check_says_what_is_not_drawn_exactly_and_exact_refuses() {
     let layer = clear_layer("exact_check");
-    let (ok, err) = run(&["check", &layer, &layer]);
+    let config = not_composed();
+    let (ok, err) = run(&["check", &layer, &layer, "--config", &config]);
     assert!(ok, "{err}");
     assert!(err.contains("clear polarity is drawn as dark"), "{err}");
-    let (ok, err) = run(&["check", &layer, &layer, "--exact"]);
+    let (ok, err) = run(&["check", &layer, &layer, "--exact", "--config", &config]);
     assert!(!ok);
     assert!(err.contains("cannot be trusted"), "{err}");
 }

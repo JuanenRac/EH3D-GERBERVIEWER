@@ -17,7 +17,7 @@
 
 ---
 
-**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-gerberview`) avec 250 tests exécutés sur un ordinateur : dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent. Il a une fenêtre (compilée avec `--features gui`) qui montre les couches l'une sur l'autre avec zoom et déplacement, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
+**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-gerberview`) avec 263 tests exécutés sur un ordinateur : dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent. Il a une fenêtre (compilée avec `--features gui`) qui montre les couches l'une sur l'autre avec zoom et déplacement, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.2` |
 | Maturité | Fonctionnel |
-| Tests | 250 |
+| Tests | 263 |
 | Pile technique | Rust |
 | Sur du matériel réel | Non essayé : rien ici n'a fonctionné sur une machine |
 
@@ -46,7 +46,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 |---|---|---|
 | Cœur | 🟡 | dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent ; testé sur un ordinateur avec des entrées normales et abîmées, pas avec une collection de fichiers réels. |
 | Ligne de commande | 🟡 | `eh3d-gerberview` exécute les mêmes fonctions que la bibliothèque et affiche le résultat ; chaque erreur revient sous forme de message et de code de sortie non nul. |
-| Tests | 🟡 | 250 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. |
+| Tests | 🟡 | 263 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. |
 | Sécurité | 🟡 | Rust sûr et simple (`forbid(unsafe_code)`) : rien ne panique sur les fichiers reçus et une mauvaise valeur est une erreur avec sa raison ; pas de revue indépendante. |
 | Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ajouter ou déposer plusieurs couches et fichiers de perçage, afficher ou masquer chacune, zoom et déplacement, mesurer, vérifier l'alignement, exporter l'image en SVG ; sa logique est testée, mais elle n'a pas encore été compilée ni vue sur un écran. |
 | Matériel réel | 🔴 | Non essayé : rien ici n'a été exécuté sur une machine. |
@@ -54,7 +54,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 
 ## 🎯 Présentation
 
-* **Les formes** (`src/scene.rs`, `eh3d-geometry`) : pastilles (rondes, rectangulaires, oblongues), pistes avec leur largeur, régions et arcs, le tout en millimètres quelles que soient les unités du fichier ; les trous d'un fichier de perçage deviennent des disques du diamètre de leur outil. Les blocs de répétition sont dessinés comme leurs copies, jusqu'à `step_repeat_max_commands` commandes. Ce qui ne peut pas être dessiné exactement (polarité claire, certaines macros, ouvertures de bloc, une répétition au-delà de cette limite) est listé, une fois chacun. Une piste tracée avec une ouverture rectangulaire est le rectangle balayé (le segment et l'ouverture, un polygone), et non une ligne à bouts ronds.
+* **Les formes** (`src/scene.rs`, `eh3d-geometry`) : pastilles (rondes, rectangulaires, oblongues), pistes avec leur largeur, régions et arcs, le tout en millimètres quelles que soient les unités du fichier ; les trous d'un fichier de perçage deviennent des disques du diamètre de leur outil. Les blocs de répétition sont dessinés comme leurs copies, jusqu'à `step_repeat_max_commands` commandes. La polarité claire retire du cuivre dans l'ordre du fichier, les ouvertures de bloc sont dessinées à chaque flash, et les trous d'ouverture, les ouvertures polygonales et toutes les primitives de macro (y compris celles qui effacent, moiré et thermal) sont réalisés tels quels (`compose_layers`) ; une forme découpée devient une région, chaque trou étant relié à son contour par une fente de largeur nulle. Ce qui ne peut pas être dessiné exactement (une macro illisible, une répétition ou une composition au-delà de sa limite, une image négative) est listé, une fois chacun. Une piste tracée avec une ouverture rectangulaire est le rectangle balayé (le segment et l'ouverture, un polygone), et non une ligne à bouts ronds.
 * **L'image** (`src/svg.rs`) : chaque couche est un groupe avec sa couleur (d'après l'extension du fichier) et sa transparence, la carte vue de dessus avec y vers le haut ; une liste vide de couches donne une petite image vide, et les noms et couleurs sont échappés et vérifiés.
 * **Mesures et contrôles** (`src/measure.rs`, `src/align.rs`) : la piste la plus étroite, la distance entre deux pastilles, l'espace minimal entre pastilles rondes et pistes (bord à bord, 0 là où elles se touchent), les couches dont le centre est décalé et les trous qui ne tombent pas dans le cuivre. `check` dit quand il n'y a pas de couches à comparer au lieu d'affirmer qu'elles s'alignent, et `measure` prend exactement une couche. Chaque commande accepte aussi `--max-bytes N` (un fichier plus grand est refusé avant d'être lu, avec le message dans la langue du système) et `--arc-tolerance MM` (la précision des arcs). Les trous sont vérifiés contre la couche de cuivre, reconnue à son attribut `.FileFunction` ou à son nom (`copper_layer_by_role`).
 * **Ce qui peut manquer est dit :** la fenêtre montre les avertissements des lecteurs (dans sa langue) et ce qui d'un fichier n'est pas dessiné exactement, `measure`, `ruler` et `gap` l'écrivent sur la sortie d'erreur, et `--exact` refuse aussi un fichier sans commande de fin ou sans unités, ou dont le format des coordonnées ou les zéros ont dû être supposés. `check` signale les couches qui n'ont rien à dessiner, un fichier de perçage sans aucun trou et une fente hors du cuivre, et `gap --min` n'est pas réussi quand du cuivre peut manquer dans une couche.
@@ -122,7 +122,8 @@ EH3D-GERBERVIEWER/
 │   ├── svg.rs                                   une partie de la logique
 │   ├── viewport.rs                              zoom et déplacement de l'image, en simples nombres
 │   ├── window.rs                                l'état de la fenêtre sans écran : couches, paramètres, mesures, vérifications, export et état
-│   └── repeat.rs                                les copies d'une répétition, écrites avant de créer les formes
+│   ├── repeat.rs                                les copies d'une répétition, écrites avant de créer les formes
+│   └── compose.rs                               une couche composée dans l'ordre : polarité claire, blocs, trous et macros
 ├── tests/
 │   ├── fuzz.rs                                  tests à graine fixe : fichiers abîmés, coupures et nombres étranges
 │   ├── golden.rs                                tests de la sortie des commandes sur les fichiers d'exemple, calculée à la main
@@ -134,7 +135,8 @@ EH3D-GERBERVIEWER/
 │   ├── settings.rs                              tests du fichier de configuration : plages, lignes, limites et copies abîmées
 │   ├── reqs.rs                                  tests du registre des exigences : chacune nomme un test existant et un état cohérent
 │   ├── project.rs                               tests du projet : branches, périmé, ligne de commande et fenêtre
-│   └── step_repeat.rs                           tests de la répétition : copies, limite et notes
+│   ├── step_repeat.rs                           tests de la répétition : copies, limite et notes
+│   └── compose.rs                               tests de la composition : découpes, trous, blocs, macros et limites
 ├── examples/
 │   ├── sample.gtl                               un exemple pour essayer le programme
 │   ├── sample.ncd                               un exemple pour essayer le programme
@@ -160,7 +162,7 @@ EH3D-GERBERVIEWER/
 
 ## ⚙️ Configuration
 
-Les valeurs que la personne règle vivent dans un fichier de configuration de lignes `clé = valeur` (`examples/gerberview.cfg` liste chaque clé avec sa valeur par défaut et sa plage) : la tolérance d'accrochage de la règle, l'unité d'une mesure, les opacités des couches et les limites de couches et de paires comparées. Il contient aussi la limite des copies de répétition (`step_repeat_max_commands`). Les commandes `render`, `info`, `measure`, `check`, `ruler` et `gap` le lisent avec `--config FICHIER` ; une valeur hors de sa plage, une clé inconnue ou une clé écrite deux fois est une erreur qui nomme sa ligne. Le reste est donné en arguments de la ligne de commande (voir Interfaces) et chaque valeur par défaut est écrite dans l'aide de la commande (`eh3d-gerberview help`). Les limites fixes sont des constantes nommées dans le code, couvertes par des tests.
+Les valeurs que la personne règle vivent dans un fichier de configuration de lignes `clé = valeur` (`examples/gerberview.cfg` liste chaque clé avec sa valeur par défaut et sa plage) : la tolérance d'accrochage de la règle, l'unité d'une mesure, les opacités des couches et les limites de couches et de paires comparées. Il contient aussi la limite des copies de répétition (`step_repeat_max_commands`) ainsi que la composition d'une couche (`compose_layers`, `compose_max_items`, `compose_max_cuts`). Les commandes `render`, `info`, `measure`, `check`, `ruler` et `gap` le lisent avec `--config FICHIER` ; une valeur hors de sa plage, une clé inconnue ou une clé écrite deux fois est une erreur qui nomme sa ligne. Le reste est donné en arguments de la ligne de commande (voir Interfaces) et chaque valeur par défaut est écrite dans l'aide de la commande (`eh3d-gerberview help`). Les limites fixes sont des constantes nommées dans le code, couvertes par des tests.
 
 ## 🚀 Démarrage rapide
 
@@ -178,7 +180,7 @@ Pour prendre une capture de la fenêtre sans l'ouvrir à la main, lancez-la avec
 
 ## 🧪 Tests
 
-La suite compte 250 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
+La suite compte 263 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilation et publication
 
@@ -219,7 +221,8 @@ EH3D-GERBERVIEWER/
 │   ├── svg.rs                                   une partie de la logique
 │   ├── viewport.rs                              zoom et déplacement de l'image, en simples nombres
 │   ├── window.rs                                l'état de la fenêtre sans écran : couches, paramètres, mesures, vérifications, export et état
-│   └── repeat.rs                                les copies d'une répétition, écrites avant de créer les formes
+│   ├── repeat.rs                                les copies d'une répétition, écrites avant de créer les formes
+│   └── compose.rs                               une couche composée dans l'ordre : polarité claire, blocs, trous et macros
 ├── tests/
 │   ├── fuzz.rs                                  tests à graine fixe : fichiers abîmés, coupures et nombres étranges
 │   ├── golden.rs                                tests de la sortie des commandes sur les fichiers d'exemple, calculée à la main
@@ -231,7 +234,8 @@ EH3D-GERBERVIEWER/
 │   ├── settings.rs                              tests du fichier de configuration : plages, lignes, limites et copies abîmées
 │   ├── reqs.rs                                  tests du registre des exigences : chacune nomme un test existant et un état cohérent
 │   ├── project.rs                               tests du projet : branches, périmé, ligne de commande et fenêtre
-│   └── step_repeat.rs                           tests de la répétition : copies, limite et notes
+│   ├── step_repeat.rs                           tests de la répétition : copies, limite et notes
+│   └── compose.rs                               tests de la composition : découpes, trous, blocs, macros et limites
 ├── examples/
 │   ├── sample.gtl                               un exemple pour essayer le programme
 │   ├── sample.ncd                               un exemple pour essayer le programme

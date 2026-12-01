@@ -2,7 +2,8 @@
 //! and the shared geometry crate draws only dark shapes at the places the commands name: without this, a panel made with step and repeat showed one board, and the copper of every
 //! other copy was missing from the picture, the measures and the checks.
 
-use crate::scene::{from_gerber_with, Scene, SceneOptions};
+use crate::compose::Compose;
+use crate::scene::{Scene, SceneOptions};
 use eh3d_parser_gerber::{Command, GerberFile, Operation, Point};
 use std::borrow::Cow;
 
@@ -82,7 +83,11 @@ pub fn expand(file: &GerberFile, max_commands: usize) -> Cow<'_, GerberFile> {
     })
 }
 
-/// The shapes of a Gerber layer with the copies of its repeats.
+/// The shapes of a Gerber layer with the copies of its repeats, composed with the usual limits (see `compose::gerber_scene`).
 pub fn gerber_scene(file: &GerberFile, options: &SceneOptions, max_commands: usize) -> Scene {
-    from_gerber_with(&expand(file, max_commands), options)
+    let compose = Compose {
+        max_repeated: max_commands,
+        ..Compose::default()
+    };
+    crate::compose::gerber_scene(file, options, &compose)
 }

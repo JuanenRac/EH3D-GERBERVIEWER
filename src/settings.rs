@@ -26,6 +26,12 @@ pub struct Settings {
     pub max_layers: usize,
     /// The most commands a file may have once its step and repeat blocks are written out; 0 draws each block once and says so.
     pub step_repeat_max_commands: usize,
+    /// Whether a layer with clear polarity, block apertures or apertures that are not one solid shape is composed; with false what it needs is listed as not drawn.
+    pub compose_layers: bool,
+    /// The most objects of a composed layer.
+    pub compose_max_items: usize,
+    /// The most times a clear shape cuts a shape of a composed layer.
+    pub compose_max_cuts: usize,
     /// Whether `check` holds the holes against the layer that is copper (by its attribute or its name) and not against the first layer given.
     pub copper_layer_by_role: bool,
 }
@@ -43,6 +49,9 @@ impl Default for Settings {
             max_layers: 64,
             step_repeat_max_commands: crate::repeat::DEFAULT_MAX_COMMANDS,
             copper_layer_by_role: true,
+            compose_layers: true,
+            compose_max_items: crate::compose::DEFAULT_MAX_ITEMS,
+            compose_max_cuts: crate::compose::DEFAULT_MAX_CUTS,
         }
     }
 }
@@ -78,6 +87,16 @@ fn switch(value: &str, key: &str) -> Result<bool, String> {
 }
 
 impl Settings {
+    /// How these settings say a layer is turned into shapes.
+    pub fn compose(&self) -> crate::compose::Compose {
+        crate::compose::Compose {
+            enabled: self.compose_layers,
+            max_repeated: self.step_repeat_max_commands,
+            max_items: self.compose_max_items,
+            max_cuts: self.compose_max_cuts,
+        }
+    }
+
     /// The settings of a configuration text; what the text does not say stays at its default.
     pub fn parse(text: &str) -> Result<Settings, String> {
         let mut s = Settings::default();
@@ -121,6 +140,13 @@ impl Settings {
                 }
                 "step_repeat_max_commands" => {
                     s.step_repeat_max_commands = whole(value, key, 0, 10_000_000).map_err(wrap)?
+                }
+                "compose_layers" => s.compose_layers = switch(value, key).map_err(wrap)?,
+                "compose_max_items" => {
+                    s.compose_max_items = whole(value, key, 1, 10_000_000).map_err(wrap)?
+                }
+                "compose_max_cuts" => {
+                    s.compose_max_cuts = whole(value, key, 0, 10_000_000).map_err(wrap)?
                 }
                 other => return Err(format!("line {at}: unknown setting {other}")),
             }

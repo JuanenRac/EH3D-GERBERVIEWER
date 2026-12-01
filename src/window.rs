@@ -5,13 +5,13 @@
 use crate::align::{
     all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
 };
+use crate::compose::{gerber_scene, Compose};
 use crate::draw::Drawing;
 use crate::eh3dfile::{self, JobFile};
 use crate::lang::{fill, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
 use crate::looks_like_drill;
 use crate::measure::{min_clearance, min_track_width, pad_centres};
-use crate::repeat::gerber_scene;
 use crate::ruler::{measure_points, snap, Measurement, SnapKind, Snapped, Unit};
 use crate::scene::{from_excellon, Bounds, Scene, SceneOptions, Shape};
 use crate::settings::Settings;
@@ -351,7 +351,7 @@ pub fn read_layer(
     path: &Path,
     lang: Lang,
     arc_tolerance_mm: f64,
-    max_repeated: usize,
+    compose: Compose,
 ) -> Result<LayerView, String> {
     let name = file_name(path);
     let bytes = read_file_limited(path, &InputLimits::default()).map_err(|e| match e {
@@ -362,15 +362,7 @@ pub fn read_layer(
         other => format!("{name}: {other}"),
     })?;
     let drill = drill_name(&name);
-    layer_from_bytes(
-        path,
-        name,
-        &bytes,
-        drill,
-        lang,
-        arc_tolerance_mm,
-        max_repeated,
-    )
+    layer_from_bytes(path, name, &bytes, drill, lang, arc_tolerance_mm, compose)
 }
 
 /// The layer drawn from the bytes of a file; `drill` says that the name or the job already tell that it is a drill file.
@@ -381,7 +373,7 @@ pub fn layer_from_bytes(
     drill: bool,
     lang: Lang,
     arc_tolerance_mm: f64,
-    max_repeated: usize,
+    compose: Compose,
 ) -> Result<LayerView, String> {
     let text = String::from_utf8_lossy(bytes);
     let mut role = Role::Other;
@@ -407,7 +399,7 @@ pub fn layer_from_bytes(
             .filter(|d| d.severity == Severity::Error)
             .count();
         (
-            gerber_scene(&file, &SceneOptions { arc_tolerance_mm }, max_repeated),
+            gerber_scene(&file, &SceneOptions { arc_tolerance_mm }, &compose),
             false,
             errors,
             grouped(&file.diagnostics),
@@ -461,7 +453,7 @@ pub fn job_layer(
     file: &JobFile,
     lang: Lang,
     arc_tolerance_mm: f64,
-    max_repeated: usize,
+    compose: Compose,
 ) -> Result<LayerView, String> {
     let name = file.file_name().to_string();
     let drill = file.kind == "drill" || drill_name(&name);
@@ -473,7 +465,7 @@ pub fn job_layer(
         drill,
         lang,
         arc_tolerance_mm,
-        max_repeated,
+        compose,
     )?;
     layer.rgb = rgb;
     layer.job = Some(file.clone());
@@ -612,7 +604,7 @@ impl Window {
                 return false;
             }
         };
-        match read_layer(path, self.lang, arc, self.settings.step_repeat_max_commands) {
+        match read_layer(path, self.lang, arc, self.settings.compose()) {
             Ok(layer) => {
                 let b = layer.scene.bounds();
                 self.status = Status::Opened {
@@ -694,7 +686,7 @@ impl Window {
         let read = eh3dfile::read_job(path, &kinds).and_then(|job| {
             let layers = job
                 .iter()
-                .map(|f| job_layer(f, lang, arc, self.settings.step_repeat_max_commands))
+                .map(|f| job_layer(f, lang, arc, self.settings.compose()))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok((layers, eh3dfile::state(&eh3dfile::KIT, path)?))
         });
