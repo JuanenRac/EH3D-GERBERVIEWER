@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copies of a step and repeat follow the Gerber specification (fix):** they are made along Y first and then along X, where they were made along X first, which changed the picture when copies with dark and clear objects overlapped. Every copy now starts with the aperture, polarity and transforms the block started with; what the block loaded carried over into the next copy.
+- **What is not applied of the whole image is said (fix):** with `compose_layers = no` the offset, scale, mirror, turn and exchange of axes of the image were left out in silence, and an image scale that differs between the axes was drawn on tracks and arcs without a word. Both are now listed as not drawn exactly.
+- **7 more tests** of the Rust code, for the above. Host-tested only.
+
 ## [0.1.3] - Repeated panels, clear polarity and block apertures are drawn
 
 - **Clear polarity takes copper away (fix):** every clear shape was drawn as copper, so a pour with clearances showed as solid and the measures and checks were made on copper that is not there. The layer is now composed in the order of the file; a shape that is cut becomes a region, with each hole joined to its outline by a slit of no width.

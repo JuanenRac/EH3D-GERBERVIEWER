@@ -251,3 +251,45 @@ fn exact_accepts_a_composed_layer_and_the_gap_sees_the_cut() {
     let (code, _, err) = run(&["render", &svg, &ring, "--exact"]);
     assert_eq!(code, Some(0), "{err}");
 }
+
+#[test]
+fn the_offset_of_the_image_is_applied_when_composing_and_said_when_not() {
+    let body = "%OFA1.0B2.0*%\n%ADD10C,1.000*%\nD10*\nX0Y0D03*\n";
+    assert_eq!(
+        scene(body).shapes,
+        vec![Shape::Disc {
+            x: 1.0,
+            y: 2.0,
+            r: 0.5
+        }]
+    );
+    let off = Compose {
+        enabled: false,
+        ..Compose::default()
+    };
+    assert_eq!(
+        scene_with(body, &off).notes,
+        vec![
+            "the offset, scale, mirror, turn or axis exchange of the whole image is not applied"
+                .to_string()
+        ]
+    );
+}
+
+#[test]
+fn a_scale_of_the_image_that_differs_between_the_axes_is_said_on_tracks() {
+    let head = "%ADD10C,1.000*%\nD10*\n";
+    let track = "X0Y0D02*\nX1000000Y0D01*\n";
+    let stretched = scene_with(
+        &format!("%SFA2.0B1.0*%\n{head}{track}"),
+        &Compose::default(),
+    );
+    assert_eq!(
+        stretched.notes,
+        vec!["an image scale that differs between the axes is not drawn on tracks and arcs"]
+    );
+    assert!(eh3d_gerberviewer::may_widen_gaps(&stretched.notes[0]));
+    // the same scale on both axes, or flashes only, are drawn as they are
+    scene(&format!("%SFA2.0B2.0*%\n{head}{track}"));
+    scene(&format!("%SFA2.0B1.0*%\n{head}X0Y0D03*\n"));
+}

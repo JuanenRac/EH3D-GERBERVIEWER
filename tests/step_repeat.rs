@@ -102,3 +102,95 @@ fn the_holes_are_held_against_the_copper_whatever_the_order_of_the_layers() {
             .copper_layer_by_role
     );
 }
+
+/// Square and round apertures for the tests of the order and the state of the copies.
+const HEAD: &str =
+    "%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,1.000*%\n%ADD11C,2.000*%\n%ADD12R,2.000X2.000*%\n";
+
+fn drawn(body: &str) -> eh3d_gerberviewer::scene::Scene {
+    let file = eh3d_parser_gerber::parse(&format!("{HEAD}{body}M02*\n"));
+    gerber_scene(&file, &SceneOptions::default(), DEFAULT_MAX_COMMANDS)
+}
+
+/// The centre and radius of every shape, which has to be a disc.
+fn discs(scene: &eh3d_gerberviewer::scene::Scene) -> Vec<(f64, f64, f64)> {
+    scene
+        .shapes
+        .iter()
+        .map(|s| match s {
+            eh3d_gerberviewer::scene::Shape::Disc { x, y, r } => (*x, *y, *r),
+            other => panic!("not a disc: {other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn the_copies_go_along_y_first_and_then_along_x() {
+    let s = drawn("D10*\n%SRX2Y2I10.0J20.0*%\nX0Y0D03*\n%SR*%\n");
+    assert_eq!(
+        discs(&s),
+        vec![
+            (0.0, 0.0, 0.5),
+            (0.0, 20.0, 0.5),
+            (10.0, 0.0, 0.5),
+            (10.0, 20.0, 0.5)
+        ]
+    );
+}
+
+#[test]
+fn a_clear_object_of_a_copy_takes_only_what_the_copies_before_it_drew() {
+    // each copy draws a square and clears another 5 mm to the right and 5 mm lower: the clear square of the copy above the first falls on the square of the copy to its right,
+    // which comes later when the copies go along Y first
+    let s =
+        drawn("D12*\n%SRX2Y2I5.0J5.0*%\nX0Y0D03*\n%LPC*%\nX5000000Y-5000000D03*\n%SR*%\n%LPD*%\n");
+    assert!(s.notes.is_empty(), "{:?}", s.notes);
+    let copper = |x: f64, y: f64| {
+        s.shapes
+            .iter()
+            .any(|shape| eh3d_gerberviewer::gap::Prim::of(shape).is_ok_and(|p| p.contains((x, y))))
+    };
+    // every copy starts dark, also after a copy that ended clear
+    for (x, y) in [(0.0, 0.0), (0.0, 5.0), (5.0, 0.0), (5.0, 5.0)] {
+        assert!(copper(x, y), "({x}, {y}): {:?}", s.shapes);
+    }
+}
+
+#[test]
+fn every_copy_starts_with_the_aperture_the_block_started_with() {
+    let s = drawn("D10*\n%SRX2Y1I10.0J0*%\nX0Y0D03*\nD11*\nX3000000Y0D03*\n%SR*%\n");
+    assert_eq!(
+        discs(&s),
+        vec![
+            (0.0, 0.0, 0.5),
+            (3.0, 0.0, 1.0),
+            (10.0, 0.0, 0.5),
+            (13.0, 0.0, 1.0)
+        ]
+    );
+}
+
+#[test]
+fn every_copy_starts_with_the_transforms_the_block_started_with() {
+    let s = drawn("D10*\n%SRX2Y1I10.0J0*%\nX0Y0D03*\n%LS2.0*%\nX3000000Y0D03*\n%SR*%\n%LS1.0*%\n");
+    assert!(s.notes.is_empty(), "{:?}", s.notes);
+    assert_eq!(
+        discs(&s),
+        vec![
+            (0.0, 0.0, 0.5),
+            (3.0, 0.0, 1.0),
+            (10.0, 0.0, 0.5),
+            (13.0, 0.0, 1.0)
+        ]
+    );
+}
+
+#[test]
+fn a_flash_before_any_aperture_is_left_out_of_every_copy() {
+    let s = drawn("%SRX2Y1I10.0J0*%\nX0Y0D03*\nD10*\nX3000000Y0D03*\n%SR*%\n");
+    assert_eq!(discs(&s), vec![(3.0, 0.0, 0.5), (13.0, 0.0, 0.5)]);
+    assert_eq!(
+        s.notes,
+        vec!["a flash with no aperture selected is not drawn".to_string()]
+    );
+}
