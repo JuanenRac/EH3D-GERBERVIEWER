@@ -790,7 +790,7 @@ fn pieces_of(
                         }
                     }
                 }
-                (pts.len() >= 3).then(|| Piece::Whole(Shape::Region { pts }))
+                (pts.len() >= 3).then_some(Piece::Whole(Shape::Region { pts }))
             })
             .collect(),
     }
