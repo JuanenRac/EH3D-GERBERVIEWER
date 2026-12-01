@@ -17,7 +17,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-gerberview`) with 244 tests that run on a computer: draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up. It has a window (built with `--features gui`) that shows the layers one over the other with zoom and panning, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-gerberview`) with 250 tests that run on a computer: draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up. It has a window (built with `--features gui`) that shows the layers one over the other with zoom and panning, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.2` |
 | Maturity | Functional |
-| Tests | 244 |
+| Tests | 250 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -46,7 +46,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-gerberview` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 244 tests pass (`cargo test`), with normal cases, edge cases and damaged input. |
+| Tests | 🟡 | 250 tests pass (`cargo test`), with normal cases, edge cases and damaged input. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): add or drop several layers and drill files, show or hide each, zoom and pan, measure, check the alignment, export the picture as SVG; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -54,9 +54,9 @@ Each line is one part of this repository and the light says how far it is today.
 
 ## 🎯 Overview
 
-* **The shapes** (`src/scene.rs`, `eh3d-geometry`): pads (round, rectangular, obround), tracks with their width, regions and arcs, all in millimetres whatever the units of the file; the holes of a drill file become discs of the diameter of their tool. What cannot be drawn exactly (clear polarity, step and repeat, macro apertures) is listed, once each. A track drawn with a rectangular pen is the swept rectangle (the segment and the pen, a polygon), not a line with round ends.
+* **The shapes** (`src/scene.rs`, `eh3d-geometry`): pads (round, rectangular, obround), tracks with their width, regions and arcs, all in millimetres whatever the units of the file; the holes of a drill file become discs of the diameter of their tool. Step and repeat blocks are drawn as their copies, up to `step_repeat_max_commands` commands. What cannot be drawn exactly (clear polarity, some macro apertures, block apertures, a repeat past that limit) is listed, once each. A track drawn with a rectangular pen is the swept rectangle (the segment and the pen, a polygon), not a line with round ends.
 * **The picture** (`src/svg.rs`): every layer is a group with its own colour (from the extension of the file) and transparency, the board seen from above with y up; an empty list of layers gives a small empty picture, and names and colours are escaped and checked.
-* **Measures and checks** (`src/measure.rs`, `src/align.rs`): the narrowest track, the distance between two pads, the smallest gap between round pads and tracks (edge to edge, 0 where they touch), the layers whose centre is off, and the holes that are not inside the copper. `check` says when there are no layers to compare instead of claiming that they line up, and `measure` takes exactly one layer. Every command also takes `--max-bytes N` (a larger file is refused before it is read, with the message in the language of the system) and `--arc-tolerance MM` (how closely arcs are followed).
+* **Measures and checks** (`src/measure.rs`, `src/align.rs`): the narrowest track, the distance between two pads, the smallest gap between round pads and tracks (edge to edge, 0 where they touch), the layers whose centre is off, and the holes that are not inside the copper. `check` says when there are no layers to compare instead of claiming that they line up, and `measure` takes exactly one layer. Every command also takes `--max-bytes N` (a larger file is refused before it is read, with the message in the language of the system) and `--arc-tolerance MM` (how closely arcs are followed). The holes are held against the layer that is copper, told by its `.FileFunction` attribute or its name (`copper_layer_by_role`).
 * **What may be missing is said:** the window shows the warnings of the readers (in its language) and what of a file is not drawn exactly, `measure`, `ruler` and `gap` write it on the error output, and `--exact` also refuses a file with no end command or no units, or whose coordinate format or zeros had to be supposed. `check` reports layers with nothing to draw, a drill file with no hole and a slot outside the copper, and `gap --min` does not pass when copper may be missing from a layer.
 
 ## 🧩 Role in EH3D
@@ -121,7 +121,8 @@ EH3D-GERBERVIEWER/
 │   ├── shot.rs                                  the picture mode of the window (--shot): its arguments, read and checked without a screen
 │   ├── svg.rs                                   a part of the logic
 │   ├── viewport.rs                              zoom and pan of the picture, in plain numbers
-│   └── window.rs                                the state of the window, no screen needed
+│   ├── window.rs                                the state of the window, no screen needed
+│   └── repeat.rs                                the copies of a step and repeat, written out before the shapes are made
 ├── tests/
 │   ├── fuzz.rs                                  fuzz tests with a fixed seed: damaged files, cuts and odd numbers
 │   ├── golden.rs                                tests of the output of the commands on the example files, worked out by hand
@@ -132,7 +133,8 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 tests of the ruler: snap, tolerance, units, angle and the command
 │   ├── settings.rs                              tests of the configuration file: ranges, lines, limits and damaged copies
 │   ├── reqs.rs                                  tests of the register of requirements: each names a test that exists and a state that agrees
-│   └── project.rs                               tests of the project: branches, out of date, command line and window
+│   ├── project.rs                               tests of the project: branches, out of date, command line and window
+│   └── step_repeat.rs                           tests of step and repeat: copies, limit and notes
 ├── examples/
 │   ├── sample.gtl                               a sample to try the program with
 │   ├── sample.ncd                               a sample to try the program with
@@ -158,7 +160,7 @@ EH3D-GERBERVIEWER/
 
 ## ⚙️ Configuration
 
-The values that a person tunes live in a configuration file of `key = value` lines (`examples/gerberview.cfg` lists every key with its default and its range): the snap tolerance of the ruler, the unit of a measure, the opacities of the layers and the limits of layers and of compared pairs. The commands `ruler` and `gap` read it with `--config FILE`; a value outside its range, an unknown key or a key written twice is an error that names its line. The rest is given as arguments of the command line (see Interfaces), and every default is written in the help of the command (`eh3d-gerberview help`). The fixed limits live in the code as named constants and are covered by tests.
+The values that a person tunes live in a configuration file of `key = value` lines (`examples/gerberview.cfg` lists every key with its default and its range): the snap tolerance of the ruler, the unit of a measure, the opacities of the layers and the limits of layers and of compared pairs. It also holds the limit of the step and repeat copies (`step_repeat_max_commands`). The commands `render`, `info`, `measure`, `check`, `ruler` and `gap` read it with `--config FILE`; a value outside its range, an unknown key or a key written twice is an error that names its line. The rest is given as arguments of the command line (see Interfaces), and every default is written in the help of the command (`eh3d-gerberview help`). The fixed limits live in the code as named constants and are covered by tests.
 
 ## 🚀 Quick start
 
@@ -176,7 +178,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 244 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 250 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -216,7 +218,8 @@ EH3D-GERBERVIEWER/
 │   ├── shot.rs                                  the picture mode of the window (--shot): its arguments, read and checked without a screen
 │   ├── svg.rs                                   a part of the logic
 │   ├── viewport.rs                              zoom and pan of the picture, in plain numbers
-│   └── window.rs                                the state of the window, no screen needed
+│   ├── window.rs                                the state of the window, no screen needed
+│   └── repeat.rs                                the copies of a step and repeat, written out before the shapes are made
 ├── tests/
 │   ├── fuzz.rs                                  fuzz tests with a fixed seed: damaged files, cuts and odd numbers
 │   ├── golden.rs                                tests of the output of the commands on the example files, worked out by hand
@@ -227,7 +230,8 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 tests of the ruler: snap, tolerance, units, angle and the command
 │   ├── settings.rs                              tests of the configuration file: ranges, lines, limits and damaged copies
 │   ├── reqs.rs                                  tests of the register of requirements: each names a test that exists and a state that agrees
-│   └── project.rs                               tests of the project: branches, out of date, command line and window
+│   ├── project.rs                               tests of the project: branches, out of date, command line and window
+│   └── step_repeat.rs                           tests of step and repeat: copies, limit and notes
 ├── examples/
 │   ├── sample.gtl                               a sample to try the program with
 │   ├── sample.ncd                               a sample to try the program with

@@ -4,12 +4,15 @@
 
 mod cli_args;
 
-use eh3d_gerberviewer::align::{all_empty, compare_boxes, holes_outside, no_holes, slots_outside};
+use eh3d_gerberviewer::align::{
+    all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
+};
 use eh3d_gerberviewer::eh3dfile;
 use eh3d_gerberviewer::gap::layer_gap;
 use eh3d_gerberviewer::measure::{min_clearance, min_track_width, pad_centres};
+use eh3d_gerberviewer::repeat::gerber_scene;
 use eh3d_gerberviewer::ruler::{ruler, Unit};
-use eh3d_gerberviewer::scene::{from_excellon, from_gerber_with, Scene, SceneOptions};
+use eh3d_gerberviewer::scene::{from_excellon, Scene, SceneOptions};
 use eh3d_gerberviewer::settings::Settings;
 use eh3d_gerberviewer::svg::{default_color, render, Layer};
 use eh3d_gerberviewer::window::job_layer;
@@ -25,6 +28,7 @@ struct Reading {
     max_bytes: usize,
     /// The largest distance, in mm, between an arc and the polygon drawn for it.
     arc_tolerance_mm: f64,
+    max_repeated: usize,
 }
 
 /// The language of the person from the variables of the system (`en`, `es`, `de`, `fr`, `it`, `ja`, `zh`, `pt`); English when it is none of them.
@@ -81,6 +85,8 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
 
 render, check, measure, ruler and gap write on the error output what a layer is not drawn exactly (clear polarity, step and repeat, macro apertures) or may be missing (a file with
 no end command or no units); with --exact render and check refuse to go on when there is any, and gap --min does not pass when copper may be missing.
+
+Step and repeat blocks are drawn as their copies. render, info, measure, check, ruler and gap read the settings of --config FILE (step_repeat_max_commands limits the copies).
 
 Every command also takes --max-bytes N (the largest file read, 268435456 by default; a larger one is refused before it is read) and --arc-tolerance MM (how closely
 arcs are followed, 0.005 by default).
@@ -172,14 +178,14 @@ fn report(path: &str, diagnostics: &[eh3d_parser_gerber::Diagnostic]) -> Result<
 }
 
 fn load(path: &str, opts: &Reading) -> Result<Scene, String> {
-    load_kind(path, opts).map(|(scene, _)| scene)
+    load_kind(path, opts).map(|(scene, _, _)| scene)
 }
 
 /// The note of a scene whose reader raised a doubt about the file as a whole (see the warnings printed before it).
 const DOUBT: &str = "the file may be cut short or in other units (see the warnings of the reader)";
 
 /// Reads a layer and says whether it is a drill file: by its extension, or by its header `M48` when the name says nothing (`.txt`, `.nc`, no extension).
-fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool), String> {
+fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool, Role), String> {
     use eh3d_parser_gerber::{read_file_limited, InputError, InputLimits, ReadError};
     let bytes = read_file_limited(
         Path::new(path),
@@ -201,20 +207,21 @@ fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool), String> {
         if eh3d_gerberviewer::doubtful(&file.diagnostics) {
             scene.notes.push(DOUBT.to_string());
         }
-        Ok((scene, true))
+        Ok((scene, true, Role::Other))
     } else {
         let file = eh3d_parser_gerber::parse(&text);
         report(path, &file.diagnostics)?;
-        let mut scene = from_gerber_with(
+        let mut scene = gerber_scene(
             &file,
             &SceneOptions {
                 arc_tolerance_mm: opts.arc_tolerance_mm,
             },
+            opts.max_repeated,
         );
         if eh3d_gerberviewer::doubtful(&file.diagnostics) {
             scene.notes.push(DOUBT.to_string());
         }
-        Ok((scene, false))
+        Ok((scene, false, role_of(&short(path), &file.attributes)))
     }
 }
 
@@ -311,9 +318,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             "--arc-tolerance {arc_tolerance_mm} must be from 0.0001 to 1 mm"
         ));
     }
-    let opts = Reading {
+    let mut opts = Reading {
         max_bytes: max_bytes as usize,
         arc_tolerance_mm,
+        max_repeated: eh3d_gerberviewer::repeat::DEFAULT_MAX_COMMANDS,
     };
     if let Some(o) = args
         .iter()
@@ -323,11 +331,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     // an option of another command is a wrong use, not a layer that cannot be read
     let takes: &[&str] = match cmd.as_str() {
-        "render" => &["--opacity", "--margin", "--exact"],
-        "check" => &["--tolerance", "--exact"],
+        "render" => &["--opacity", "--margin", "--exact", "--config"],
+        "check" => &["--tolerance", "--exact", "--config"],
         "ruler" => &["--unit", "--snap-tolerance", "--config"],
         "gap" => &["--min", "--config"],
-        _ => &[],
+        _ => &["--config"],
     };
     if matches!(
         cmd.as_str(),
@@ -341,6 +349,16 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
     }
     let exact = cli_args::switch(&mut args, "--exact");
+    // the settings of a file apply to every command that reads layers
+    let mut configured = None;
+    if matches!(
+        cmd.as_str(),
+        "render" | "info" | "measure" | "check" | "ruler" | "gap"
+    ) {
+        let settings = settings_of(&mut args)?;
+        opts.max_repeated = settings.step_repeat_max_commands;
+        configured = Some(settings);
+    }
     match cmd.as_str() {
         "render" => {
             let opacity = flag(&mut args, "--opacity", 0.85)?;
@@ -443,7 +461,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             Ok(())
         }
         "ruler" => {
-            let mut settings = settings_of(&mut args)?;
+            let mut settings = configured.unwrap_or_default();
             if let Some(u) = cli_args::flag(&mut args, "--unit")? {
                 settings.unit = Unit::parse(&u)
                     .ok_or_else(|| format!("--unit '{u}' must be from mm, in or mil"))?;
@@ -479,7 +497,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             Ok(())
         }
         "gap" => {
-            let settings = settings_of(&mut args)?;
+            let settings = configured.unwrap_or_default();
             let min = match cli_args::flag(&mut args, "--min")? {
                 Some(v) => Some(
                     cli_args::num(&v, "--min")
@@ -550,31 +568,39 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let scenes = args
                 .iter()
                 .map(|p| {
-                    let (scene, drill) = load_kind(p, &opts)?;
-                    Ok((short(p), drill, scene))
+                    let (scene, drill, role) = load_kind(p, &opts)?;
+                    Ok((short(p), drill, scene, role))
                 })
                 .collect::<Result<Vec<_>, String>>()?;
-            let lossy = say_notes(scenes.iter().map(|(n, _, s)| (n.as_str(), s)));
+            let lossy = say_notes(scenes.iter().map(|(n, _, s, _)| (n.as_str(), s)));
             if exact && lossy {
                 return Err("check: a layer is not drawn exactly (see the notes above), so what it says about the layers cannot be trusted".into());
             }
             let boxes: Vec<_> = scenes
                 .iter()
-                .filter(|(_, d, _)| !*d)
-                .map(|(n, _, s)| (n.clone(), s.bounds()))
+                .filter(|(_, d, _, _)| !*d)
+                .map(|(n, _, s, _)| (n.clone(), s.bounds()))
                 .collect();
             let mut findings = compare_boxes(&boxes, tol);
             findings.extend(all_empty(&boxes));
-            for (name, _, holes) in scenes.iter().filter(|(_, d, _)| *d) {
+            for (name, _, holes, _) in scenes.iter().filter(|(_, d, _, _)| *d) {
                 findings.extend(no_holes(holes, name));
             }
             let mut holes_checked = false;
-            if let Some((_, _, copper)) = scenes.iter().find(|(_, d, _)| !*d) {
-                for (name, _, holes) in scenes.iter().filter(|(_, d, _)| *d) {
+            let layers: Vec<_> = scenes.iter().filter(|(_, d, _, _)| !*d).collect();
+            let roles: Vec<Role> = layers.iter().map(|(_, _, _, r)| *r).collect();
+            let by_role = configured.unwrap_or_default().copper_layer_by_role;
+            if let Some(i) = copper_index(&roles, by_role) {
+                let copper = &layers[i].2;
+                for (name, _, holes, _) in scenes.iter().filter(|(_, d, _, _)| *d) {
                     holes_checked = true;
                     findings.extend(holes_outside(copper, holes, name));
                     findings.extend(slots_outside(copper, holes, name));
                 }
+            } else if !layers.is_empty() && scenes.iter().any(|(_, d, _, _)| *d) {
+                eprintln!(
+                    "note: none of the layers is copper: the holes were not checked against it"
+                );
             }
             if findings.is_empty() {
                 match (boxes.len() >= 2, holes_checked) {
@@ -645,7 +671,12 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
             let arc = eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM;
             let mut layers = Vec::new();
             for f in &job {
-                let view = job_layer(f, lang, arc)?;
+                let view = job_layer(
+                    f,
+                    lang,
+                    arc,
+                    eh3d_gerberviewer::repeat::DEFAULT_MAX_COMMANDS,
+                )?;
                 for (d, count) in &view.warnings {
                     eprintln!(
                         "{}: line {}: warning: {} [{}] (x{count})",
