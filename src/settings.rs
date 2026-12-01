@@ -24,6 +24,8 @@ pub struct Settings {
     pub max_gap_pairs: usize,
     /// The most layers of a stack.
     pub max_layers: usize,
+    /// The most commands a file may have once its step and repeat blocks are written out; 0 draws each block once and says so.
+    pub step_repeat_max_commands: usize,
 }
 
 impl Default for Settings {
@@ -37,6 +39,7 @@ impl Default for Settings {
             default_opacity: 0.85,
             max_gap_pairs: 4_000_000,
             max_layers: 64,
+            step_repeat_max_commands: crate::repeat::DEFAULT_MAX_COMMANDS,
         }
     }
 }
@@ -110,6 +113,9 @@ impl Settings {
                     s.max_gap_pairs = whole(value, key, 1, 100_000_000).map_err(wrap)?
                 }
                 "max_layers" => s.max_layers = whole(value, key, 1, 1024).map_err(wrap)?,
+                "step_repeat_max_commands" => {
+                    s.step_repeat_max_commands = whole(value, key, 0, 10_000_000).map_err(wrap)?
+                }
                 other => return Err(format!("line {at}: unknown setting {other}")),
             }
             seen.push(key);

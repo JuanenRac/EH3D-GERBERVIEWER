@@ -13,6 +13,7 @@ pub mod gui;
 pub mod lang;
 pub mod layers;
 pub mod measure;
+pub mod repeat;
 pub mod ruler;
 pub mod scene;
 pub mod settings;

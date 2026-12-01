@@ -273,6 +273,19 @@
             "zh": "无需屏幕的窗口状态：层、参数、测量、检查、导出和状态",
             "pt": "o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado"
           }
+        },
+        {
+          "name": "repeat.rs",
+          "desc": {
+            "en": "the copies of a step and repeat, written out before the shapes are made",
+            "es": "las copias de una repetición, escritas antes de crear las formas",
+            "de": "die Kopien eines Step and Repeat, vor den Formen ausgeschrieben",
+            "fr": "les copies d'une répétition, écrites avant de créer les formes",
+            "it": "le copie di una ripetizione, scritte prima di creare le forme",
+            "ja": "ステップ＆リピートのコピー：図形を作る前に展開",
+            "zh": "步进重复的副本：在生成图形之前展开",
+            "pt": "as cópias de uma repetição, escritas antes de criar as formas"
+          }
         }
       ]
     },
@@ -409,6 +422,19 @@
             "ja": "プロジェクトのテスト：ブランチ、古さ、コマンドライン、ウィンドウ",
             "zh": "项目测试：分支、过期、命令行和窗口",
             "pt": "testes do projeto: ramos, desatualizado, linha de comandos e janela"
+          }
+        },
+        {
+          "name": "step_repeat.rs",
+          "desc": {
+            "en": "tests of step and repeat: copies, limit and notes",
+            "es": "pruebas de la repetición: copias, límite y avisos",
+            "de": "Tests des Step and Repeat: Kopien, Grenze und Hinweise",
+            "fr": "tests de la répétition : copies, limite et notes",
+            "it": "test della ripetizione: copie, limite e note",
+            "ja": "ステップ＆リピートのテスト：コピー、上限、注記",
+            "zh": "步进重复测试：副本、上限和提示",
+            "pt": "testes da repetição: cópias, limite e notas"
           }
         }
       ]

@@ -17,7 +17,7 @@
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 244 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
+**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 249 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Versão | `0.1.2` |
 | Maturidade | Funcional |
-| Testes | 244 |
+| Testes | 249 |
 | Tecnologias | Rust |
 | Em hardware real | Não experimentado: nada disto correu numa máquina |
 
@@ -46,7 +46,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 |---|---|---|
 | Núcleo | 🟡 | desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham; testado num computador com entradas normais e danificadas, não com uma coleção de ficheiros reais. |
 | Linha de comandos | 🟡 | `eh3d-gerberview` executa as mesmas funções da biblioteca e imprime o resultado; cada erro volta como mensagem e código de saída diferente de zero. |
-| Testes | 🟡 | 244 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
+| Testes | 🟡 | 249 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
 | Segurança | 🟡 | Rust seguro e simples (`forbid(unsafe_code)`): nada entra em pânico com os ficheiros recebidos e um valor mau é um erro com o seu motivo; sem revisão independente. |
 | Janela | 🟠 | Escrita (egui, `--features gui`): adicionar ou largar várias camadas e ficheiros de furação, mostrar ou ocultar cada uma, zoom e deslocamento, medir, verificar o alinhamento, exportar a imagem em SVG; a sua lógica está testada, mas ainda não foi compilada nem vista num ecrã. |
 | Hardware real | 🔴 | Não experimentado: nada disto foi executado numa máquina. |
@@ -54,7 +54,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 
 ## 🎯 Visão geral
 
-* **As formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, retangulares, ovais), pistas com a sua largura, regiões e arcos, tudo em milímetros sejam quais forem as unidades do ficheiro; os furos de um ficheiro de furação são discos do diâmetro da sua ferramenta. O que não se consegue desenhar com exatidão (polaridade clara, repetição, macros) é listado, uma vez cada. Uma pista traçada com uma abertura retangular é o retângulo varrido (o segmento e a abertura, um polígono), não uma linha de pontas redondas.
+* **As formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, retangulares, ovais), pistas com a sua largura, regiões e arcos, tudo em milímetros sejam quais forem as unidades do ficheiro; os furos de um ficheiro de furação são discos do diâmetro da sua ferramenta. Os blocos de repetição são desenhados como as suas cópias, até `step_repeat_max_commands` comandos. O que não se consegue desenhar com exatidão (polaridade clara, algumas macros, aberturas de bloco, uma repetição acima desse limite) é listado, uma vez cada. Uma pista traçada com uma abertura retangular é o retângulo varrido (o segmento e a abertura, um polígono), não uma linha de pontas redondas.
 * **A imagem** (`src/svg.rs`): cada camada é um grupo com a sua cor (pela extensão do ficheiro) e transparência, a placa vista de cima com y para cima; uma lista vazia de camadas dá uma imagem pequena vazia, e os nomes e cores são escapados e verificados.
 * **Medições e verificações** (`src/measure.rs`, `src/align.rs`): a pista mais estreita, a distância entre dois pads, a folga mínima entre pads redondos e pistas (de borda a borda, 0 onde se tocam), as camadas com o centro deslocado e os furos que não caem dentro do cobre. O `check` diz quando não há camadas para comparar em vez de afirmar que coincidem, e o `measure` aceita exatamente uma camada. Todos os comandos aceitam ainda `--max-bytes N` (um ficheiro maior é recusado antes de ser lido, com a mensagem na língua do sistema) e `--arc-tolerance MM` (o rigor dos arcos).
 * **O que pode faltar é dito:** a janela mostra os avisos dos leitores (no seu idioma) e o que de um ficheiro não é desenhado com exatidão, `measure`, `ruler` e `gap` escrevem-no na saída de erros, e `--exact` recusa também um ficheiro sem comando de fim ou sem unidades, ou cujo formato de coordenadas ou zeros teve de ser assumido. `check` assinala camadas sem nada para desenhar, um ficheiro de furação sem nenhum furo e um rasgo fora do cobre, e `gap --min` não é dado como superado quando pode faltar cobre numa camada.
@@ -121,7 +121,8 @@ EH3D-GERBERVIEWER/
 │   ├── shot.rs                                  o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã
 │   ├── svg.rs                                   uma parte da lógica
 │   ├── viewport.rs                              zoom e deslocamento da imagem, em números simples
-│   └── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
+│   ├── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
+│   └── repeat.rs                                as cópias de uma repetição, escritas antes de criar as formas
 ├── tests/
 │   ├── fuzz.rs                                  testes com semente fixa: ficheiros danificados, cortes e números estranhos
 │   ├── golden.rs                                testes da saída dos comandos com os ficheiros de exemplo, calculada à mão
@@ -132,7 +133,8 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 testes da régua: ajuste, tolerância, unidades, ângulo e o comando
 │   ├── settings.rs                              testes do ficheiro de configuração: intervalos, linhas, limites e cópias danificadas
 │   ├── reqs.rs                                  testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente
-│   └── project.rs                               testes do projeto: ramos, desatualizado, linha de comandos e janela
+│   ├── project.rs                               testes do projeto: ramos, desatualizado, linha de comandos e janela
+│   └── step_repeat.rs                           testes da repetição: cópias, limite e notas
 ├── examples/
 │   ├── sample.gtl                               um exemplo para experimentar o programa
 │   ├── sample.ncd                               um exemplo para experimentar o programa
@@ -158,7 +160,7 @@ EH3D-GERBERVIEWER/
 
 ## ⚙️ Configuração
 
-Os valores que a pessoa ajusta vivem num ficheiro de configuração de linhas `chave = valor` (`examples/gerberview.cfg` lista cada chave com o seu valor por omissão e o seu intervalo): a tolerância de ajuste da régua, a unidade de uma medida, as opacidades das camadas e os limites de camadas e de pares comparados. Os comandos `ruler` e `gap` leem-no com `--config FICHEIRO`; um valor fora do seu intervalo, uma chave desconhecida ou uma chave escrita duas vezes é um erro que indica a sua linha. O resto é dado como argumentos da linha de comandos (ver Interfaces) e cada valor por omissão está escrito na ajuda do comando (`eh3d-gerberview help`). Os limites fixos são constantes com nome no código, cobertas por testes.
+Os valores que a pessoa ajusta vivem num ficheiro de configuração de linhas `chave = valor` (`examples/gerberview.cfg` lista cada chave com o seu valor por omissão e o seu intervalo): a tolerância de ajuste da régua, a unidade de uma medida, as opacidades das camadas e os limites de camadas e de pares comparados. Contém também o limite das cópias de repetição (`step_repeat_max_commands`). Os comandos `render`, `info`, `measure`, `check`, `ruler` e `gap` leem-no com `--config FICHEIRO`; um valor fora do seu intervalo, uma chave desconhecida ou uma chave escrita duas vezes é um erro que indica a sua linha. O resto é dado como argumentos da linha de comandos (ver Interfaces) e cada valor por omissão está escrito na ajuda do comando (`eh3d-gerberview help`). Os limites fixos são constantes com nome no código, cobertas por testes.
 
 ## 🚀 Início rápido
 
@@ -176,7 +178,7 @@ Para tirar uma captura da janela sem a abrir à mão, execute-o com `--shot FICH
 
 ## 🧪 Testes
 
-O conjunto tem 244 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
+O conjunto tem 249 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilação e publicação
 
@@ -216,7 +218,8 @@ EH3D-GERBERVIEWER/
 │   ├── shot.rs                                  o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã
 │   ├── svg.rs                                   uma parte da lógica
 │   ├── viewport.rs                              zoom e deslocamento da imagem, em números simples
-│   └── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
+│   ├── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
+│   └── repeat.rs                                as cópias de uma repetição, escritas antes de criar as formas
 ├── tests/
 │   ├── fuzz.rs                                  testes com semente fixa: ficheiros danificados, cortes e números estranhos
 │   ├── golden.rs                                testes da saída dos comandos com os ficheiros de exemplo, calculada à mão
@@ -227,7 +230,8 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 testes da régua: ajuste, tolerância, unidades, ângulo e o comando
 │   ├── settings.rs                              testes do ficheiro de configuração: intervalos, linhas, limites e cópias danificadas
 │   ├── reqs.rs                                  testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente
-│   └── project.rs                               testes do projeto: ramos, desatualizado, linha de comandos e janela
+│   ├── project.rs                               testes do projeto: ramos, desatualizado, linha de comandos e janela
+│   └── step_repeat.rs                           testes da repetição: cópias, limite e notas
 ├── examples/
 │   ├── sample.gtl                               um exemplo para experimentar o programa
 │   ├── sample.ncd                               um exemplo para experimentar o programa

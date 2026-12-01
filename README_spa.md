@@ -17,7 +17,7 @@
 
 ---
 
-**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-gerberview`) con 244 pruebas que se ejecutan en un ordenador: dibuja capas Gerber y ficheros de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan. Tiene una ventana (se compila con `--features gui`) que muestra las capas una sobre otra con zoom y desplazamiento, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
+**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-gerberview`) con 249 pruebas que se ejecutan en un ordenador: dibuja capas Gerber y ficheros de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan. Tiene una ventana (se compila con `--features gui`) que muestra las capas una sobre otra con zoom y desplazamiento, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Versión | `0.1.2` |
 | Madurez | Funcional |
-| Pruebas | 244 |
+| Pruebas | 249 |
 | Pila tecnológica | Rust |
 | En hardware real | No probado: nada de esto se ha ejecutado en una máquina |
 
@@ -46,7 +46,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 |---|---|---|
 | Núcleo | 🟡 | dibuja capas Gerber y ficheros de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan; probado en un ordenador con entradas normales y dañadas, no con una colección de ficheros reales. |
 | Línea de comandos | 🟡 | `eh3d-gerberview` ejecuta las mismas funciones que la biblioteca e imprime el resultado; cada error vuelve como mensaje y un código de salida distinto de cero. |
-| Pruebas | 🟡 | 244 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. |
+| Pruebas | 🟡 | 249 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. |
 | Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los ficheros recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
 | Ventana | 🟠 | Escrita (egui, `--features gui`): añadir o soltar varias capas y ficheros de taladros, mostrar u ocultar cada una, zoom y desplazamiento, medir, comprobar la alineación, exportar la imagen en SVG; su lógica está probada, pero todavía no se ha compilado ni visto en una pantalla. |
 | Hardware real | 🔴 | No probado: nada de esto se ha ejecutado en una máquina. |
@@ -54,7 +54,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 
 ## 🎯 Resumen
 
-* **Las formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, rectangulares, ovalados), pistas con su ancho, regiones y arcos, todo en milímetros sean cuales sean las unidades del fichero; los agujeros de un fichero de taladrado son discos del diámetro de su herramienta. Lo que no se puede dibujar con exactitud (polaridad clara, repetición, macros) se lista, una vez cada cosa. Una pista trazada con una apertura rectangular es el rectángulo barrido (el segmento y la apertura, un polígono), no una línea de extremos redondos.
+* **Las formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, rectangulares, ovalados), pistas con su ancho, regiones y arcos, todo en milímetros sean cuales sean las unidades del fichero; los agujeros de un fichero de taladrado son discos del diámetro de su herramienta. Los bloques de repetición se dibujan como sus copias, hasta `step_repeat_max_commands` órdenes. Lo que no se puede dibujar con exactitud (polaridad clara, algunas macros, aperturas de bloque, una repetición por encima de ese límite) se lista, una vez cada cosa. Una pista trazada con una apertura rectangular es el rectángulo barrido (el segmento y la apertura, un polígono), no una línea de extremos redondos.
 * **La imagen** (`src/svg.rs`): cada capa es un grupo con su color (por la extensión del fichero) y su transparencia, la placa vista desde arriba con y hacia arriba; una lista vacía de capas da una imagen pequeña vacía, y los nombres y colores se escapan y comprueban.
 * **Medidas y comprobaciones** (`src/measure.rs`, `src/align.rs`): la pista más estrecha, la distancia entre dos pads, el hueco mínimo entre pads redondos y pistas (de borde a borde, 0 donde se tocan), las capas con el centro desplazado y los agujeros que no caen dentro del cobre. `check` avisa cuando no hay capas que comparar en vez de afirmar que coinciden, y `measure` toma exactamente una capa. Todos los comandos aceptan además `--max-bytes N` (un fichero mayor se rechaza antes de leerlo, con el mensaje en el idioma del sistema) y `--arc-tolerance MM` (la precisión de los arcos).
 * **Se dice lo que puede faltar:** la ventana muestra los avisos de los lectores (en su idioma) y lo que de un fichero no se dibuja exactamente, `measure`, `ruler` y `gap` lo escriben en la salida de errores, y `--exact` rechaza además un fichero sin orden de fin o sin unidades, o cuyo formato de coordenadas o ceros hubo que suponer. `check` informa de las capas sin nada que dibujar, de un fichero de taladros sin ningún taladro y de una ranura fuera del cobre, y `gap --min` no da por buena la comprobación cuando puede faltar cobre en una capa.
@@ -121,7 +121,8 @@ EH3D-GERBERVIEWER/
 │   ├── shot.rs                                  el modo de captura de la ventana (--shot): sus argumentos, leídos y comprobados sin pantalla
 │   ├── svg.rs                                   una parte de la lógica
 │   ├── viewport.rs                              zoom y desplazamiento de la imagen, en números simples
-│   └── window.rs                                el estado de la ventana sin pantalla: capas, parámetros, medidas, comprobaciones, exportación y estado
+│   ├── window.rs                                el estado de la ventana sin pantalla: capas, parámetros, medidas, comprobaciones, exportación y estado
+│   └── repeat.rs                                las copias de una repetición, escritas antes de crear las formas
 ├── tests/
 │   ├── fuzz.rs                                  pruebas con semilla fija: ficheros dañados, cortes y números raros
 │   ├── golden.rs                                tests de la salida de las órdenes con los ficheros de ejemplo, calculada a mano
@@ -132,7 +133,8 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 pruebas de la regla: ajuste, tolerancia, unidades, ángulo y el comando
 │   ├── settings.rs                              pruebas del fichero de configuración: rangos, líneas, límites y copias dañadas
 │   ├── reqs.rs                                  pruebas del registro de requisitos: cada uno nombra una prueba que existe y un estado coherente
-│   └── project.rs                               pruebas del proyecto: ramas, desactualizado, línea de comandos y ventana
+│   ├── project.rs                               pruebas del proyecto: ramas, desactualizado, línea de comandos y ventana
+│   └── step_repeat.rs                           pruebas de la repetición: copias, límite y avisos
 ├── examples/
 │   ├── sample.gtl                               una muestra para probar el programa
 │   ├── sample.ncd                               una muestra para probar el programa
@@ -158,7 +160,7 @@ EH3D-GERBERVIEWER/
 
 ## ⚙️ Configuración
 
-Los valores que la persona ajusta viven en un fichero de configuración de líneas `clave = valor` (`examples/gerberview.cfg` lista cada clave con su valor por defecto y su rango): la tolerancia de ajuste de la regla, la unidad de una medida, las opacidades de las capas y los límites de capas y de pares comparados. Las órdenes `ruler` y `gap` lo leen con `--config FICHERO`; un valor fuera de su rango, una clave desconocida o una clave escrita dos veces es un error que nombra su línea. Lo demás se da como argumentos de la línea de comandos (véase Interfaces) y cada valor por defecto está escrito en la ayuda de la orden (`eh3d-gerberview help`). Los límites fijos están en el código como constantes con nombre y las pruebas los cubren.
+Los valores que la persona ajusta viven en un fichero de configuración de líneas `clave = valor` (`examples/gerberview.cfg` lista cada clave con su valor por defecto y su rango): la tolerancia de ajuste de la regla, la unidad de una medida, las opacidades de las capas y los límites de capas y de pares comparados. También lleva el límite de las copias de repetición (`step_repeat_max_commands`). Las órdenes `render`, `info`, `measure`, `check`, `ruler` y `gap` lo leen con `--config FICHERO`; un valor fuera de su rango, una clave desconocida o una clave escrita dos veces es un error que nombra su línea. Lo demás se da como argumentos de la línea de comandos (véase Interfaces) y cada valor por defecto está escrito en la ayuda de la orden (`eh3d-gerberview help`). Los límites fijos están en el código como constantes con nombre y las pruebas los cubren.
 
 ## 🚀 Inicio rápido
 
@@ -176,7 +178,7 @@ Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot 
 
 ## 🧪 Pruebas
 
-El conjunto tiene 244 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
+El conjunto tiene 249 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilación y publicación
 
@@ -216,7 +218,8 @@ EH3D-GERBERVIEWER/
 │   ├── shot.rs                                  el modo de captura de la ventana (--shot): sus argumentos, leídos y comprobados sin pantalla
 │   ├── svg.rs                                   una parte de la lógica
 │   ├── viewport.rs                              zoom y desplazamiento de la imagen, en números simples
-│   └── window.rs                                el estado de la ventana sin pantalla: capas, parámetros, medidas, comprobaciones, exportación y estado
+│   ├── window.rs                                el estado de la ventana sin pantalla: capas, parámetros, medidas, comprobaciones, exportación y estado
+│   └── repeat.rs                                las copias de una repetición, escritas antes de crear las formas
 ├── tests/
 │   ├── fuzz.rs                                  pruebas con semilla fija: ficheros dañados, cortes y números raros
 │   ├── golden.rs                                tests de la salida de las órdenes con los ficheros de ejemplo, calculada a mano
@@ -227,7 +230,8 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 pruebas de la regla: ajuste, tolerancia, unidades, ángulo y el comando
 │   ├── settings.rs                              pruebas del fichero de configuración: rangos, líneas, límites y copias dañadas
 │   ├── reqs.rs                                  pruebas del registro de requisitos: cada uno nombra una prueba que existe y un estado coherente
-│   └── project.rs                               pruebas del proyecto: ramas, desactualizado, línea de comandos y ventana
+│   ├── project.rs                               pruebas del proyecto: ramas, desactualizado, línea de comandos y ventana
+│   └── step_repeat.rs                           pruebas de la repetición: copias, límite y avisos
 ├── examples/
 │   ├── sample.gtl                               una muestra para probar el programa
 │   ├── sample.ncd                               una muestra para probar el programa

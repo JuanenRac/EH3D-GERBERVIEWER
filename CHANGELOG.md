@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Step and repeat is drawn:** a panel made with step and repeat showed only the first board, so the copper of every other copy was missing from the picture, the measures and the checks. Every copy is now drawn at its place. The new setting `step_repeat_max_commands` (1000000) limits how many commands the copies may make; a block that would pass it, or any block with 0, is drawn once and said as not drawn exactly, as before. `--config FILE` is now also taken by `render`, `info`, `measure` and `check`.
+- **5 more tests** of the Rust code, for the above.
+
 ## [0.1.2] - A supposed coordinate format is reported as a doubt
 
 - **Third-party notices in every package (`docs/THIRD_PARTY_NOTICES`):** the packages of the releases now carry the copyright notices and licence texts of the Rust crates and of the data the program is built with, and the CI fails when a new dependency or licence is not in the file.
