@@ -133,6 +133,7 @@ pub enum Msg {
     ReportHoles,
     ReportNothing,
     ReportFinding,
+    ReportInconclusive,
     LayerOpacity,
     MoveUp,
     MoveDown,
@@ -157,7 +158,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 66] = [
+    pub const ALL: [Msg; 67] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -203,6 +204,7 @@ impl Msg {
         Msg::ReportHoles,
         Msg::ReportNothing,
         Msg::ReportFinding,
+        Msg::ReportInconclusive,
         Msg::LayerOpacity,
         Msg::MoveUp,
         Msg::MoveDown,
@@ -668,6 +670,16 @@ impl Msg {
                 "Gerber レイヤーが2つ未満で、銅と組になるドリルファイルもありません。何も確認していません",
                 "Gerber 层少于两个，也没有与铜配合的钻孔文件：未检查任何内容",
                 "Menos de duas camadas Gerber e nenhum ficheiro de furação com cobre: nada foi verificado",
+            ],
+            Msg::ReportInconclusive => [
+                "Inconclusive: part of the files could not be checked, so this is not a pass",
+                "No concluyente: una parte de los ficheros no se pudo comprobar, así que esto no es un aprobado",
+                "Nicht schlüssig: ein Teil der Dateien konnte nicht geprüft werden, daher ist die Prüfung nicht bestanden",
+                "Non concluant : une partie des fichiers n'a pas pu être vérifiée, ce n'est donc pas une réussite",
+                "Non conclusivo: una parte dei file non è stata controllata, quindi la verifica non è superata",
+                "判定できません：ファイルの一部を確認できなかったため、合格ではありません",
+                "无法定论：文件的一部分未能检查，因此不能算通过",
+                "Inconclusivo: uma parte dos ficheiros não pôde ser verificada, por isso isto não é uma aprovação",
             ],
             Msg::ReportFinding => [
                 "{0}: {1}",

@@ -10,6 +10,7 @@ use eh3d_gerberviewer::align::{
 use eh3d_gerberviewer::compose::{gerber_scene, Compose};
 use eh3d_gerberviewer::eh3dfile;
 use eh3d_gerberviewer::gap::layer_gap;
+use eh3d_gerberviewer::lang::Msg;
 use eh3d_gerberviewer::measure::{min_clearance, min_track_width, pad_centres};
 use eh3d_gerberviewer::ruler::{ruler, Unit};
 use eh3d_gerberviewer::scene::{from_excellon, Scene, SceneOptions};
@@ -75,7 +76,7 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
   eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]   draw the layers in one SVG picture
   eh3d-gerberview info LAYER...                                          size, shapes and what was not drawn
   eh3d-gerberview measure LAYER                                          narrowest track and smallest gap between pads and tracks
-  eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper?
+  eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 2 when they do not, or it is inconclusive)
   eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]   distance and angle between two points, caught by the nearest vertex or pad centre
   eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 2 when it is below --min)
   eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 2)
@@ -85,6 +86,8 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
 
 render, check, measure, ruler and gap write on the error output what a layer is not drawn exactly (a repeat past its limit, a macro that cannot be read) or may be missing (a file with
 no end command or no units); with --exact render and check refuse to go on when there is any, and gap --min does not pass when copper may be missing.
+check ends with 2 for a finding, and also when it finds nothing but could not look at part of the files (a layer not drawn exactly, holes with no copper layer, nothing to
+compare): that is inconclusive, not a pass; inconclusive_exit_zero = yes in the file of --config ends an inconclusive one with 0, and the output still says it.
 
 Step and repeat blocks are drawn as their copies; clear polarity, block apertures, aperture holes and macro primitives that clear are composed (compose_layers = no lists them
 as not drawn). render, info, measure, check, ruler and gap read the settings of --config FILE (step_repeat_max_commands limits the copies).
@@ -575,7 +578,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 .collect::<Result<Vec<_>, String>>()?;
             let lossy = say_notes(scenes.iter().map(|(n, _, s, _)| (n.as_str(), s)));
             if exact && lossy {
-                return Err("check: a layer is not drawn exactly (see the notes above), so what it says about the layers cannot be trusted".into());
+                return Err("verification failed: check: a layer is not drawn exactly (see the notes above), so what it says about the layers cannot be trusted".into());
             }
             let boxes: Vec<_> = scenes
                 .iter()
@@ -590,8 +593,8 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let mut holes_checked = false;
             let layers: Vec<_> = scenes.iter().filter(|(_, d, _, _)| !*d).collect();
             let roles: Vec<Role> = layers.iter().map(|(_, _, _, r)| *r).collect();
-            let by_role = configured.unwrap_or_default().copper_layer_by_role;
-            if let Some(i) = copper_index(&roles, by_role) {
+            let settings = configured.unwrap_or_default();
+            if let Some(i) = copper_index(&roles, settings.copper_layer_by_role) {
                 let copper = &layers[i].2;
                 for (name, _, holes, _) in scenes.iter().filter(|(_, d, _, _)| *d) {
                     holes_checked = true;
@@ -603,7 +606,28 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                     "note: none of the layers is copper: the holes were not checked against it"
                 );
             }
-            if findings.is_empty() {
+            if !findings.is_empty() {
+                return Err(format!(
+                    "verification failed: {}",
+                    findings
+                        .iter()
+                        .map(|f| format!("{}: {}", f.layer, f.message))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                ));
+            }
+            // what could not be looked at: with any of it, finding nothing is not a pass
+            let mut unchecked = Vec::new();
+            if lossy {
+                unchecked.push("a layer is not drawn exactly (see the notes above)");
+            }
+            if !holes_checked && scenes.iter().any(|(_, d, _, _)| *d) {
+                unchecked.push("the holes were not checked against copper");
+            } else if !holes_checked && boxes.len() < 2 {
+                unchecked.push("there was nothing to compare");
+            }
+            // shapes that are not the ones of the file say nothing about whether the layers line up
+            if !lossy {
                 match (boxes.len() >= 2, holes_checked) {
                     (true, _) => println!("the layers line up"),
                     (false, true) => println!(
@@ -613,14 +637,21 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                         "there are no layers to compare (fewer than two Gerber layers and no drill file with copper): nothing was checked"
                     ),
                 }
-                Ok(())
-            } else {
-                Err(findings
-                    .iter()
-                    .map(|f| format!("{}: {}", f.layer, f.message))
-                    .collect::<Vec<_>>()
-                    .join("\n"))
             }
+            if unchecked.is_empty() {
+                return Ok(());
+            }
+            println!(
+                "{}",
+                Msg::ReportInconclusive.tr(eh3d_gerberviewer::lang::Lang::from_env())
+            );
+            if settings.inconclusive_exit_zero {
+                return Ok(());
+            }
+            Err(format!(
+                "verification failed: not conclusive, {}",
+                unchecked.join("; ")
+            ))
         }
         other => Err(format!("{other}: unknown command (see help)")),
     }

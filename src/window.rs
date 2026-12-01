@@ -177,6 +177,8 @@ pub enum Report {
     Lined,
     HolesInside,
     NothingChecked,
+    /// Nothing was found, but part of the files could not be looked at.
+    Inconclusive,
     Finding {
         layer: String,
         message: String,
@@ -209,6 +211,7 @@ impl Report {
             Report::Lined => Msg::ReportLined.tr(lang).to_string(),
             Report::HolesInside => Msg::ReportHoles.tr(lang).to_string(),
             Report::NothingChecked => Msg::ReportNothing.tr(lang).to_string(),
+            Report::Inconclusive => Msg::ReportInconclusive.tr(lang).to_string(),
             Report::Finding { layer, message } => fill(
                 Msg::ReportFinding.tr(lang),
                 &[layer.as_str(), message.as_str()],
@@ -223,6 +226,7 @@ impl Report {
             self,
             Report::Finding { .. }
                 | Report::NothingChecked
+                | Report::Inconclusive
                 | Report::NotCompared(_)
                 | Report::Notice(_)
         )
@@ -1015,16 +1019,27 @@ impl Window {
                 findings.extend(slots_outside(&copper.scene, &holes.scene, &holes.name));
             }
         }
+        // a layer that is not drawn as its file says, or whose file may be cut short, proves nothing about the others
+        let lossy = self.layers.iter().any(|l| {
+            let said: Vec<Diagnostic> = l.warnings.iter().map(|(d, _)| d.clone()).collect();
+            !l.scene.notes.is_empty() || crate::doubtful(&said)
+        });
+        let holes_left = !holes_checked && self.layers.iter().any(|l| l.drill);
         let mut out = Vec::new();
         if findings.is_empty() {
-            if boxes.len() >= 2 {
-                out.push(Report::Lined);
+            if !lossy {
+                if boxes.len() >= 2 {
+                    out.push(Report::Lined);
+                }
+                if holes_checked {
+                    out.push(Report::HolesInside);
+                }
+                if out.is_empty() {
+                    out.push(Report::NothingChecked);
+                }
             }
-            if holes_checked {
-                out.push(Report::HolesInside);
-            }
-            if out.is_empty() {
-                out.push(Report::NothingChecked);
+            if lossy || (holes_left && !out.contains(&Report::NothingChecked)) {
+                out.push(Report::Inconclusive);
             }
         } else {
             out.extend(findings.into_iter().map(|f| Report::Finding {

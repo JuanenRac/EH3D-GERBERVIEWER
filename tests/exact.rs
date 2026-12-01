@@ -49,9 +49,15 @@ fn render_says_what_is_not_drawn_exactly_and_exact_refuses() {
 fn check_says_what_is_not_drawn_exactly_and_exact_refuses() {
     let layer = clear_layer("exact_check");
     let config = not_composed();
+    // what is not drawn exactly cannot pass: inconclusive, unless the setting asks for the exit code 0
     let (ok, err) = run(&["check", &layer, &layer, "--config", &config]);
-    assert!(ok, "{err}");
+    assert!(!ok);
     assert!(err.contains("clear polarity is drawn as dark"), "{err}");
+    assert!(err.contains("not conclusive"), "{err}");
+    let old = format!("{}/exact_exit_zero.cfg", env!("CARGO_TARGET_TMPDIR"));
+    std::fs::write(&old, "compose_layers = no\ninconclusive_exit_zero = yes\n").unwrap();
+    let (ok, err) = run(&["check", &layer, &layer, "--config", &old]);
+    assert!(ok, "{err}");
     let (ok, err) = run(&["check", &layer, &layer, "--exact", "--config", &config]);
     assert!(!ok);
     assert!(err.contains("cannot be trusted"), "{err}");

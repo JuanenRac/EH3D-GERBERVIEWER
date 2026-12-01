@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A part that could not be checked is not a pass (fix, changes exit codes):** `check` wrote that a layer was not drawn exactly, or that the holes were not checked, and still ended with 0 and could say that the layers line up. It now says that the result is inconclusive and ends with 2: a layer not drawn exactly or whose file may be cut short or in other units, drill files with no copper layer to hold the holes against, and nothing to compare. The window says it too. New setting `inconclusive_exit_zero` (no) gives the exit code 0 back.
+- **A `check` that is not passed ends with 2 (changes exit codes):** findings, and the refusal of `--exact`, ended with 1, which is the code of a failure of the work.
+- **1 more test** of the Rust code, for the above, on synthetic layers.
+
 - **The copies of a step and repeat follow the Gerber specification (fix):** they are made along Y first and then along X, where they were made along X first, which changed the picture when copies with dark and clear objects overlapped. Every copy now starts with the aperture, polarity and transforms the block started with; what the block loaded carried over into the next copy.
 - **What is not applied of the whole image is said (fix):** with `compose_layers = no` the offset, scale, mirror, turn and exchange of axes of the image were left out in silence, and an image scale that differs between the axes was drawn on tracks and arcs without a word. Both are now listed as not drawn exactly.
 - **7 more tests** of the Rust code, for the above. Host-tested only.
