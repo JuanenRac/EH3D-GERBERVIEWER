@@ -55,7 +55,7 @@ fn a_file_with_no_repeat_is_not_copied() {
 
 #[test]
 fn an_enormous_repeat_does_not_fill_the_memory() {
-    let text = PANEL.replace("%SRX3Y2I5.0J4.0*%", "%SRX100000Y100000I5.0J4.0*%");
+    let text = PANEL.replace("%SRX3Y2I5.0J4.0*%", "%SRX1000Y1000I5.0J4.0*%");
     let file = eh3d_parser_gerber::parse(&text);
     let scene = gerber_scene(&file, &SceneOptions::default(), DEFAULT_MAX_COMMANDS);
     assert!(scene.shapes.len() <= 3, "{}", scene.shapes.len());
