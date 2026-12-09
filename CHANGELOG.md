@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The readers are tried against the private collection of samples:** `tests/private_corpus.rs` reads every sample of its kind under `EH3D_CORPUS` with the reader of the program, prints its `CORPUS-COUNT` line and fails when there is no sample, when one cannot be read or when the reader panics on one (a sample is named by its number and a short hash, never by its name or content). Without the variable the test says `SKIPPED`; the private run of the suite offers this repository now.
+
 ## [0.1.4] - Copies in Y first and a check that cannot verify says so (not tried on real files)
 
 - **A part that could not be checked is not a pass (fix, changes exit codes):** `check` wrote that a layer was not drawn exactly, or that the holes were not checked, and still ended with 0 and could say that the layers line up. It now says that the result is inconclusive and ends with 2: a layer not drawn exactly or whose file may be cut short or in other units, drill files with no copper layer to hold the holes against, and nothing to compare. The window says it too. New setting `inconclusive_exit_zero` (no) gives the exit code 0 back.
