@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/compose.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A layer composed in the order of its file: clear polarity takes copper away, block apertures are drawn where they are flashed, and the apertures that are not one solid shape
 //! (a hole, a regular polygon, a macro that clears, a moire or a thermal) are made as they are. The shared geometry crate only adds shapes, so a file that needs any of this was
 //! drawn with copper it does not have, or with pads that were missing. A file that needs none of it is drawn by that crate as before.

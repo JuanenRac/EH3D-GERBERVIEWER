@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/ruler.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The ruler: a click is caught by the nearest vertex or pad centre within the tolerance, and the measure between two points gives the distance, the two differences and the angle in the
 //! unit of the person. The examples are worked out by hand, and the clicks of a seeded run never panic and never give a number that is not finite.
 

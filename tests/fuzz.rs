@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/fuzz.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Damaged files with a fixed seed: every prefix of the example layer and many copies of it with bytes changed, inserted or cut are read and turned into a scene without a panic, and
 //! no shape of the scene holds a number that is not finite. The seed is fixed, so a failure is the same failure every time.
 

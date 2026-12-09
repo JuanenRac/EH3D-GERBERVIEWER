@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/project.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The `.eh3d` project: the job is read from `manufacturing/`, the result is kept in the branch of the viewer only, with a reference that tells when the job changed, and the window opens,
 //! measures and saves. Every file is made here from invented data.
 

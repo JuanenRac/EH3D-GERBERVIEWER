@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/atomic.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! `render` writes the picture whole and never over a layer.
 
 use std::process::Command;

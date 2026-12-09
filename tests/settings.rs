@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/settings.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The configuration file: every value has a default and a range, the sample file says the defaults, and a file that is damaged is an error that names its line, never a panic.
 
 use eh3d_gerberviewer::ruler::Unit;

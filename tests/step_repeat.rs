@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/step_repeat.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A step and repeat is drawn as its copies, so a panel shows all its copper and the measures see the gaps between the copies.
 
 use eh3d_gerberviewer::repeat::{expand, gerber_scene, DEFAULT_MAX_COMMANDS};

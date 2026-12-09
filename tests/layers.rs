@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/layers.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The stack of layers: an opacity for each, bounded; an order of composition; warnings; and a software picture in which a layer is painted as a whole, so the opacity does not add up
 //! where two of its shapes overlap.
 

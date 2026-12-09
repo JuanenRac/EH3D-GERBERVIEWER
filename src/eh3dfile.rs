@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/eh3dfile.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-GERBERVIEWER - the `.eh3d` project of the suite.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 //

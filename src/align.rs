@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/align.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Do the layers of a board line up? The boxes of the layers are compared, and the holes of the drill file must lie inside the copper.
 
 use crate::scene::{Bounds, Scene, Shape};

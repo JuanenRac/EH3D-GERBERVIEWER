@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/behaviour.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Behaviour at the exact edge of each rule: the zoom and pan of the window with seeded values, the list of files, the triangles of a region, the settings, the stack of layers, the
 //! gaps, the ruler, the words of the eight languages and the command line. Nothing here uses a clock or the network.
 

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/gap.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The gap between objects of every kind, against distances worked out by hand and by formula, with a fixed seed. A gap is 0 when two objects touch or overlap, and it never depends on
 //! the order of the two or on where the pair is on the board.
 

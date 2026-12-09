@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/readme.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What the README promises can be run: every `cargo run --release -- ...` line of the quick start works on the files of examples/, and the help runs.
 
 use std::path::PathBuf;

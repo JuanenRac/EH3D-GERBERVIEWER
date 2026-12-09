@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/doubts.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! What must not pass in silence: a file that may be cut or has no units, a check with nothing to look at, a slot outside the copper, and a gap that is only big because
 //! something was not drawn.
 

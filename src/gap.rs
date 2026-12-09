@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/gap.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The smallest gap between two objects, exact for every kind of shape. An object is a core (a point, a segment or a filled polygon) grown by a radius: a round pad is a point, a track and
 //! an obround pad are a segment, a rectangular pad and a region are polygons with no radius. The gap between two objects is the distance between their cores less the two radii, and 0
 //! when they touch or overlap. The comparison of every pair is bounded by the number of pairs.

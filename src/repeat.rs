@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/repeat.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The copies of a step and repeat put in place before the shapes are made. The reader keeps a repeated block once, between the command that opens it and the one that closes it,
 //! and the shared geometry crate draws only dark shapes at the places the commands name: without this, a panel made with step and repeat showed one board, and the copper of every
 //! other copy was missing from the picture, the measures and the checks.

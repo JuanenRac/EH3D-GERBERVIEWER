@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/golden.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Golden outputs: the commands run on the two files of `examples/` and print what was worked out by hand from those files.
 //!
 //! `sample.gtl` is a 0.4 mm track round a 40 x 25 mm board (four straight tracks) and four square pads of 1.6 mm at x = 5, 15, 25 and 35, y = 5; the box of the copper is the

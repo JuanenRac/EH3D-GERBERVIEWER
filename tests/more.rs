@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More tests: the limits of the measures, the comparison of the boxes of the layers, the holes outside the copper and the picture with odd colours, opacities and names.
 
 use eh3d_gerberviewer::align::{compare_boxes, holes_outside};

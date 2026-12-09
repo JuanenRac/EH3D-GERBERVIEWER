@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/layers.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A stack of layers with an opacity each and an order of composition, and a software picture of it for the tests. A layer is painted as a whole: where two shapes of one layer overlap,
 //! the opacity is the one of the layer and does not add up. The first layer of the stack is the lowest.
 

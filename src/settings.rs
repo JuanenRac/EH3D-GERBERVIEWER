@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/settings.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The settings that a person tunes, read from a small configuration file (`gerberview.cfg`): `key = value` lines, `#` starts a comment. Every value has a default and a range; a value
 //! outside its range, an unknown key or a key written twice is an error that names the line, never something to ignore.
 

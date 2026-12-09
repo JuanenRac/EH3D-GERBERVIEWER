@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/ruler.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The ruler: the distance, the angle and the two differences between two points of a layer, in the unit of the person. A point that is clicked is caught by the nearest vertex or pad
 //! centre within a tolerance (snap) and says which pad, track or region it caught. This is the logic of a click on the picture; the window only has to give it the point.
 

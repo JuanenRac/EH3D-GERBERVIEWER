@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - tests/viewer.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_gerberviewer::align::{compare_boxes, holes_outside};
 use eh3d_gerberviewer::measure::{
     centre_distance, distance, min_clearance, min_track_width, pad_centres,

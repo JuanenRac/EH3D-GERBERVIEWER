@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-GERBERVIEWER - src/svg.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The layers as one SVG picture: a colour and a transparency for each layer, the board seen from above (y up).
 
 use crate::scene::{Bounds, Scene, Shape};
