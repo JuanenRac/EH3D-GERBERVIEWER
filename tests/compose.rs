@@ -298,3 +298,21 @@ fn a_scale_of_the_image_that_differs_between_the_axes_is_said_on_tracks() {
     scene(&format!("%SFA2.0B2.0*%\n{head}{track}"));
     scene(&format!("%SFA2.0B1.0*%\n{head}X0Y0D03*\n"));
 }
+
+#[test]
+fn a_clear_object_inside_a_block_takes_away_what_was_drawn_outside_it() {
+    // the block holds only a clear disc; flashed over a pour it makes a hole in the pour, the pour having been drawn before and outside the block
+    let block = "%ADD10C,2.000*%\n%ABD20*%\n%LPC*%\nD10*\nX0Y0D03*\n%AB*%\n%LPD*%\n";
+    let s = scene(&format!("{block}{POUR}D20*\nX5000000Y5000000D03*\n"));
+    assert!(!copper(&s, 5.0, 5.0), "the hole of the clear object");
+    assert!(
+        copper(&s, 8.0, 8.0) && copper(&s, 2.0, 2.0),
+        "the rest of the pour"
+    );
+    // the same disc flashed twice takes away both places
+    let twice = scene(&format!(
+        "{block}{POUR}D20*\nX2500000Y5000000D03*\nX7500000Y5000000D03*\n"
+    ));
+    assert!(!copper(&twice, 2.5, 5.0) && !copper(&twice, 7.5, 5.0));
+    assert!(copper(&twice, 5.0, 5.0));
+}

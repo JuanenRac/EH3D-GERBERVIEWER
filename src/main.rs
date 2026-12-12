@@ -234,6 +234,29 @@ fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool, Role), String> 
     }
 }
 
+/// The colour and the name that the attribute `.FileFunction` of a Gerber file gives its layer; none for a drill file, a file that cannot be read or one without the attribute (the
+/// reading errors are said by `load`, which is done before).
+fn function_look(path: &str, opts: &Reading) -> (Option<&'static str>, Option<String>) {
+    use eh3d_parser_gerber::{read_file_limited, InputLimits};
+    let Ok(bytes) = read_file_limited(
+        Path::new(path),
+        &InputLimits {
+            max_bytes: opts.max_bytes,
+        },
+    ) else {
+        return (None, None);
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    if is_drill(path) || eh3d_gerberviewer::looks_like_drill(&text) {
+        return (None, None);
+    }
+    let file = eh3d_parser_gerber::parse(&text);
+    (
+        eh3d_gerberviewer::svg::attribute_color(&file.attributes),
+        eh3d_gerberviewer::svg::attribute_label(&file.attributes),
+    )
+}
+
 /// Like `load`, for the commands that need something to draw or measure.
 fn load_drawable(path: &str, opts: &Reading) -> Result<Scene, String> {
     let s = load(path, opts)?;
@@ -394,13 +417,20 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                     "render: {out} is a project (.eh3d), not a picture; `project render` keeps a picture inside it"
                 ));
             }
+            let by_attribute = configured.as_ref().is_none_or(|s| s.colour_by_attribute);
             let layers = args
                 .iter()
                 .map(|p| {
+                    let scene = load_drawable(p, &opts)?;
+                    let (colour, label) = if by_attribute {
+                        function_look(p, &opts)
+                    } else {
+                        (None, None)
+                    };
                     Ok(Layer {
-                        name: short(p),
-                        scene: load_drawable(p, &opts)?,
-                        color: default_color(p).to_string(),
+                        name: label.map_or_else(|| short(p), |l| format!("{} ({l})", short(p))),
+                        scene,
+                        color: colour.unwrap_or_else(|| default_color(p)).to_string(),
                         opacity,
                     })
                 })

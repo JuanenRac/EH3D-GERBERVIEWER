@@ -39,6 +39,8 @@ pub struct Settings {
     pub compose_max_cuts: usize,
     /// Whether `check` holds the holes against the layer that is copper (by its attribute or its name) and not against the first layer given.
     pub copper_layer_by_role: bool,
+    /// Whether a layer is given the colour, and `render` the name, that its attribute `.FileFunction` says (copper of the top, of the bottom or of an inner layer, mask, legend, paste, outline); with false they come from the extension of the file.
+    pub colour_by_attribute: bool,
     /// A `check` that found nothing but could not look at part of the files ends with 0, as it did before; off (the default) ends with 2.
     pub inconclusive_exit_zero: bool,
 }
@@ -56,6 +58,7 @@ impl Default for Settings {
             max_layers: 64,
             step_repeat_max_commands: crate::repeat::DEFAULT_MAX_COMMANDS,
             copper_layer_by_role: true,
+            colour_by_attribute: true,
             inconclusive_exit_zero: false,
             compose_layers: true,
             compose_max_items: crate::compose::DEFAULT_MAX_ITEMS,
@@ -145,6 +148,9 @@ impl Settings {
                 "max_layers" => s.max_layers = whole(value, key, 1, 1024).map_err(wrap)?,
                 "copper_layer_by_role" => {
                     s.copper_layer_by_role = switch(value, key).map_err(wrap)?
+                }
+                "colour_by_attribute" => {
+                    s.colour_by_attribute = switch(value, key).map_err(wrap)?
                 }
                 "inconclusive_exit_zero" => {
                     s.inconclusive_exit_zero = switch(value, key).map_err(wrap)?
