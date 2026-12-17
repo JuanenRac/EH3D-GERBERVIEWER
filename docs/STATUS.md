@@ -6,13 +6,13 @@ EH3D-GERBERVIEWER is a working program on a computer: a library (`eh3d_gerbervie
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 44 requirements: 37 implemented, 5 prototype, 2 planned and 0 validated. By progress: 37 done, 5 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 47 requirements: 39 implemented, 6 prototype, 2 planned and 0 validated. By progress: 39 done, 6 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 
 * How the window should paint a layer as a whole (the stack and its software picture exist; the window still paints shape by shape).
-* How the window should highlight the pads and tracks that a measure of the ruler names.
-* Whether a negative image should be drawn, which needs to know the outline of the board.
+* Whether the colour of the marks that a measure leaves in the window is easy to tell from the colour of every layer.
+* How a negative image should be bounded: it is drawn inside the box of what the file draws, because the file has no outline of the board.
 
 ## What it needs from other repositories
 
