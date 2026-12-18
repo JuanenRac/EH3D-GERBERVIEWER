@@ -388,7 +388,7 @@ fn run(args: &[&str]) -> (Option<i32>, String, String) {
 }
 
 #[test]
-fn the_gap_command_names_the_pair_and_ends_with_2_below_the_minimum() {
+fn the_gap_command_names_the_pair_and_ends_with_1_below_the_minimum() {
     // the holes lie inside the pads, so the layers touch
     let (code, out, e) = run(&["gap", GTL, NCD]);
     assert_eq!(code, Some(0), "{e}");
@@ -397,12 +397,12 @@ fn the_gap_command_names_the_pair_and_ends_with_2_below_the_minimum() {
         "{out}"
     );
     let (code, _, e) = run(&["gap", GTL, NCD, "--min", "0.1"]);
-    assert_eq!(code, Some(2), "{e}");
+    assert_eq!(code, Some(1), "{e}");
     assert!(e.contains("verification failed"), "{e}");
     // 0 as the minimum is met by any gap
     assert_eq!(run(&["gap", GTL, NCD, "--min", "0"]).0, Some(0));
-    // a wrong use is 64
-    assert_eq!(run(&["gap", GTL]).0, Some(64));
-    assert_eq!(run(&["gap", GTL, NCD, "--unit", "mil"]).0, Some(64));
-    assert_eq!(run(&["gap", GTL, NCD, "--min", "x"]).0, Some(64));
+    // a wrong use is 2
+    assert_eq!(run(&["gap", GTL]).0, Some(2));
+    assert_eq!(run(&["gap", GTL, NCD, "--unit", "mil"]).0, Some(2));
+    assert_eq!(run(&["gap", GTL, NCD, "--min", "x"]).0, Some(2));
 }

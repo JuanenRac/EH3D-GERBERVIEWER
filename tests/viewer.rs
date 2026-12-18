@@ -762,7 +762,7 @@ fn the_command_line_fails_with_one_line_per_finding_when_a_hole_is_outside_the_c
     )
     .unwrap();
     let (c, _, e) = viewer(&["check", top.to_str().unwrap(), drill.to_str().unwrap()]);
-    assert_eq!(c, Some(2));
+    assert_eq!(c, Some(1));
     assert_eq!(
         e.lines()
             .filter(|l| l.contains("is not inside the copper"))
@@ -807,8 +807,8 @@ fn the_command_line_names_what_is_missing_or_wrong() {
         (vec!["frobnicate"], "unknown command"),
     ] {
         let (c, _, e) = viewer(&args);
-        // a wrong use of the command line ends with 64; a file that cannot be read with 1
-        let expected = if word == "none.gtl" { 1 } else { 64 };
+        // a wrong use of the command line ends with 2; a file that cannot be read with 1
+        let expected = if word == "none.gtl" { 1 } else { 2 };
         assert_eq!(c, Some(expected), "{args:?}");
         assert!(e.starts_with("error:") && e.contains(word), "{args:?}: {e}");
     }
@@ -829,7 +829,7 @@ fn check_says_when_there_are_no_layers_to_compare_and_measure_refuses_extra_argu
     let (t, d) = (top.to_str().unwrap(), drill.to_str().unwrap());
     // only a drill file: nothing was compared and it must not claim that the layers line up
     let (c, o, _) = viewer(&["check", d]);
-    assert_eq!(c, Some(2));
+    assert_eq!(c, Some(1));
     assert!(
         o.contains("no layers to compare") && o.contains("nothing was checked"),
         "{o}"
@@ -844,7 +844,7 @@ fn check_says_when_there_are_no_layers_to_compare_and_measure_refuses_extra_argu
     );
     // a second argument of measure is a mistake of use
     let (c, _, e) = viewer(&["measure", t, d]);
-    assert_eq!(c, Some(64));
+    assert_eq!(c, Some(2));
     assert!(e.contains("measure takes one layer"), "{e}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -924,7 +924,7 @@ fn a_layer_over_the_size_limit_is_refused_in_the_language_of_the_system_and_the_
     assert_eq!(c, Some(0), "{e}");
     for bad in ["0", "5", "x"] {
         let (c, _, e) = viewer(&["info", t, "--arc-tolerance", bad]);
-        assert_eq!(c, Some(64), "{bad}");
+        assert_eq!(c, Some(2), "{bad}");
         assert!(e.contains("--arc-tolerance"), "{bad}: {e}");
     }
     let (c, _, e) = viewer(&["info", t, "--arc-tolerance", "0.001"]);

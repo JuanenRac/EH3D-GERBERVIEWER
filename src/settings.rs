@@ -41,7 +41,7 @@ pub struct Settings {
     pub copper_layer_by_role: bool,
     /// Whether a layer is given the colour, and `render` the name, that its attribute `.FileFunction` says (copper of the top, of the bottom or of an inner layer, mask, legend, paste, outline); with false they come from the extension of the file.
     pub colour_by_attribute: bool,
-    /// A `check` that found nothing but could not look at part of the files ends with 0, as it did before; off (the default) ends with 2.
+    /// A `check` that found nothing but could not look at part of the files ends with 0, as it did before; off (the default) ends with 1.
     pub inconclusive_exit_zero: bool,
 }
 

@@ -194,7 +194,7 @@ fn the_config_option_of_the_commands_reads_the_file_and_refuses_a_bad_one() {
     std::fs::write(&bad, "colour = red\n").unwrap();
     let bad = bad.to_string_lossy().into_owned();
     let (code, _, e) = run(&["ruler", GTL, "5", "5", "15", "5", "--config", &bad]);
-    assert_eq!(code, Some(64), "{e}");
+    assert_eq!(code, Some(2), "{e}");
     assert!(e.contains("unknown setting"), "{e}");
     // the sample file of the repository is accepted by the commands
     assert_eq!(run(&["gap", GTL, GTL, "--config", CFG]).0, Some(0));

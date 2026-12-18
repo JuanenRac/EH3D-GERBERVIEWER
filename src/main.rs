@@ -81,17 +81,17 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
   eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]   draw the layers in one SVG picture
   eh3d-gerberview info LAYER...                                          size, shapes and what was not drawn
   eh3d-gerberview measure LAYER                                          narrowest track and smallest gap between pads and tracks
-  eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 2 when they do not, or it is inconclusive)
+  eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 1 when they do not, or it is inconclusive)
   eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]   distance and angle between two points, caught by the nearest vertex or pad centre
-  eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 2 when it is below --min)
-  eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 2)
+  eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 1 when it is below --min)
+  eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 1)
   eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]   draw the layers of the job and keep the picture in the branch gerberviewer/ of the project
   eh3d-gerberview [gui] [LAYER...]                                       the window (a build with --features gui): with no arguments, or with a single layer, it opens; the commands above never open it
   eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
 render, check, measure, ruler and gap write on the error output what a layer is not drawn exactly (a repeat past its limit, a macro that cannot be read) or may be missing (a file with
 no end command or no units); with --exact render and check refuse to go on when there is any, and gap --min does not pass when copper may be missing.
-check ends with 2 for a finding, and also when it finds nothing but could not look at part of the files (a layer not drawn exactly, holes with no copper layer, nothing to
+check ends with 1 for a finding, and also when it finds nothing but could not look at part of the files (a layer not drawn exactly, holes with no copper layer, nothing to
 compare): that is inconclusive, not a pass; inconclusive_exit_zero = yes in the file of --config ends an inconclusive one with 0, and the output still says it.
 
 Step and repeat blocks are drawn as their copies; clear polarity, block apertures, aperture holes and macro primitives that clear are composed (compose_layers = no lists them
@@ -857,11 +857,11 @@ fn main() -> ExitCode {
     }
 }
 
-/// The exit code of the convention of the suite for a run that ended badly: 64 when the command line was used wrongly (an unknown command, option or setting, or something it needs that is missing), 1 for a failure of the work itself.
+/// The exit code of the convention of the suite for a run that ended badly: 2 when the command line was used wrongly (an unknown command, option or setting, or something it needs that is missing), 1 for a check that was not passed or a failure of the work itself.
 fn exit_code(message: &str) -> u8 {
     // a check that ran and was not passed
     if message.starts_with("verification failed") {
-        return 2;
+        return 1;
     }
     const USAGE: [&str; 8] = [
         "unknown command",
@@ -874,7 +874,7 @@ fn exit_code(message: &str) -> u8 {
         " must be from ",
     ];
     if USAGE.iter().any(|m| message.contains(m)) {
-        64
+        2
     } else {
         1
     }
