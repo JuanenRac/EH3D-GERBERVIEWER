@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.5] - A negative image is drawn inverted, the transforms of the apertures apply to the pen of a track and a measure marks what it names
+
 - **The exit codes follow the one convention of the suite (changes exit codes):** a check that is not passed (`check` with a finding or with a part that could not be looked at, `gap --min` below the minimum, a project whose picture is out of date) now ends with 1, it was 2; a wrong use (an unknown command, option or setting, a value that is not a number or something a command needs that is missing) now ends with 2, it was 64; a failure of the work stays 1. A script that tests for 2 or 64 must be changed. The help, the README files in the eight languages, the requirements and the tests say and check the new codes. Checked with the tests of the command line only.
 
 - **A negative image (`IPNEG`) is drawn inverted:** the layer is what the box of everything the file draws holds and the image does not (requirement `GRBV-045`). The file has no outline of the board, so the box is the extent of the drawn objects; a negative image with nothing drawn, or one that goes past `compose_max_cuts`, is drawn as positive and the note says so. With 2 tests in `tests/compose.rs` (two pads, the same image as positive, and an empty negative). Nobody has compared it with another viewer on a real negative file.

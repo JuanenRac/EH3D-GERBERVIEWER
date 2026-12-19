@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-geometry"
-version = "0.1.6"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-excellon",
  "eh3d-parser-gerber",
@@ -788,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-gerberviewer"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "eframe",
  "eh3d-corpus-private",
@@ -805,18 +805,18 @@ dependencies = [
 
 [[package]]
 name = "eh3d-parser-common"
-version = "0.1.6"
+version = "0.1.9"
 
 [[package]]
 name = "eh3d-parser-excellon"
-version = "0.1.6"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-common",
 ]
 
 [[package]]
 name = "eh3d-parser-gerber"
-version = "0.1.6"
+version = "0.1.9"
 dependencies = [
  "eh3d-parser-common",
 ]
