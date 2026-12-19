@@ -17,7 +17,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-gerberview`) with 271 tests that run on a computer: draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up. It has a window (built with `--features gui`) that shows the layers one over the other with zoom and panning, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-gerberview`) with 284 tests that run on a computer: draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up. It has a window (built with `--features gui`) that shows the layers one over the other with zoom and panning, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.4` |
 | Maturity | Functional |
-| Tests | 271 |
+| Tests | 284 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -46,7 +46,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-gerberview` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 271 tests pass (`cargo test`), with normal cases, edge cases and damaged input. |
+| Tests | 🟡 | 284 tests pass (`cargo test`), with normal cases, edge cases and damaged input. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): add or drop several layers and drill files, show or hide each, zoom and pan, measure, check the alignment, export the picture as SVG; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -56,7 +56,7 @@ Each line is one part of this repository and the light says how far it is today.
 
 * **The shapes** (`src/scene.rs`, `eh3d-geometry`): pads (round, rectangular, obround), tracks with their width, regions and arcs, all in millimetres whatever the units of the file; the holes of a drill file become discs of the diameter of their tool. Step and repeat blocks are drawn as their copies, up to `step_repeat_max_commands` commands. The copies are made along Y first and then along X, and each starts with the aperture, polarity and transforms the block started with. Clear polarity takes copper away in the order of the file, block apertures are drawn at each flash, and aperture holes, polygon apertures and every macro primitive (those that clear, moire and thermal included) are made as they are (`compose_layers`); a cut shape becomes a region, a hole being joined to its outline by a slit of no width. What cannot be drawn exactly (a macro that cannot be read, a repeat or a composition past its limit, a negative image) is listed, once each. A track drawn with a rectangular pen is the swept rectangle (the segment and the pen, a polygon), not a line with round ends.
 * **The picture** (`src/svg.rs`): every layer is a group with its own colour (from the extension of the file) and transparency, the board seen from above with y up; an empty list of layers gives a small empty picture, and names and colours are escaped and checked.
-* **Measures and checks** (`src/measure.rs`, `src/align.rs`): the narrowest track, the distance between two pads, the smallest gap between round pads and tracks (edge to edge, 0 where they touch), the layers whose centre is off, and the holes that are not inside the copper. `check` says when there are no layers to compare instead of claiming that they line up, and `measure` takes exactly one layer. Every command also takes `--max-bytes N` (a larger file is refused before it is read, with the message in the language of the system) and `--arc-tolerance MM` (how closely arcs are followed). The holes are held against the layer that is copper, told by its `.FileFunction` attribute or its name (`copper_layer_by_role`).
+* **Measures and checks** (`src/measure.rs`, `src/align.rs`): the narrowest track, the distance between two pads, the smallest gap between round pads and tracks (edge to edge, 0 where they touch), the layers whose centre is off, and the holes that are not inside the copper. `check` says when there are no layers to compare instead of claiming that they line up, and `measure` takes exactly one layer. Every command also takes `--max-bytes N` (a larger file is refused before it is read, with the message in the language of the system) and `--arc-tolerance MM` (how closely arcs are followed). The holes are held against the layer that is copper, told by its `.FileFunction` attribute or its name (`copper_layer_by_role`). A layer is coloured by what its `.FileFunction` attribute says (copper of the top, of the bottom or of an inner layer, mask, legend, paste, outline), and `render` names it with that function; the extension is used when there is none or `colour_by_attribute` is off.
 * **What may be missing is said:** the window shows the warnings of the readers (in its language) and what of a file is not drawn exactly, `measure`, `ruler` and `gap` write it on the error output, and `--exact` also refuses a file with no end command or no units, or whose coordinate format or zeros had to be supposed. `check` reports layers with nothing to draw, a drill file with no hole and a slot outside the copper, and `gap --min` does not pass when copper may be missing from a layer.
 
 ## 🧩 Role in EH3D
@@ -98,7 +98,7 @@ In the window, each layer has its own opacity and a place in the stack, a layer 
 
 The library is `eh3d_gerberviewer` (`use eh3d_gerberviewer::...`); the command line is `eh3d-gerberview`. The commands are these; each prints its result on the standard output and reports an error on the standard error with a non-zero exit code. There is no network access.
 
-The exit code follows the convention of the suite: 0 when the run went well, 1 when the work failed (for example a file that cannot be read) and 64 when the command line was used wrongly (an unknown command or option, or something a command needs that is missing). `gap --min` ends with 2 when the gap is below the minimum: the check ran and was not passed. `check` ends with 2 when it is not passed, and also when it finds nothing but could not look at part of the files (a layer not drawn exactly or that may be cut short, drill files with no copper layer to hold the holes against, nothing to compare): that result is inconclusive, not a pass. `inconclusive_exit_zero = yes` in the file of `--config` ends an inconclusive run with 0, and the output still says it.
+The exit code follows the convention of the suite: 0 when the run went well, 1 when a check was not passed or the work failed (for example a file that cannot be read) and 2 when the command line was used wrongly (an unknown command or option, or something a command needs that is missing). `gap --min` ends with 1 when the gap is below the minimum: the check ran and was not passed. `check` ends with 1 when it is not passed, and also when it finds nothing but could not look at part of the files (a layer not drawn exactly or that may be cut short, drill files with no copper layer to hold the holes against, nothing to compare): that result is inconclusive, not a pass. `inconclusive_exit_zero = yes` in the file of `--config` ends an inconclusive run with 0, and the output still says it.
 
 ```text
 EH3D-GERBERVIEWER/
@@ -180,7 +180,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 271 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 284 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -272,7 +272,7 @@ EH3D-GERBERVIEWER/
 
 **Next**
 
-* Look at the window on a screen and finish it: highlight the pads and tracks that a measure of the ruler names.
+* Look at the window on a screen and finish it: check that the pads and tracks it marks after a measure are the right ones.
 * Draw each layer with its opacity as a whole, so that it does not add up where the shapes of one layer overlap.
 * Try it with real files and with the other programs of the suite.
 

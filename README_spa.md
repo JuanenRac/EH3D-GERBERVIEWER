@@ -17,7 +17,7 @@
 
 ---
 
-**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-gerberview`) con 271 pruebas que se ejecutan en un ordenador: dibuja capas Gerber y ficheros de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan. Tiene una ventana (se compila con `--features gui`) que muestra las capas una sobre otra con zoom y desplazamiento, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
+**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-gerberview`) con 284 pruebas que se ejecutan en un ordenador: dibuja capas Gerber y ficheros de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan. Tiene una ventana (se compila con `--features gui`) que muestra las capas una sobre otra con zoom y desplazamiento, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Versión | `0.1.4` |
 | Madurez | Funcional |
-| Pruebas | 271 |
+| Pruebas | 284 |
 | Pila tecnológica | Rust |
 | En hardware real | No probado: nada de esto se ha ejecutado en una máquina |
 
@@ -46,7 +46,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 |---|---|---|
 | Núcleo | 🟡 | dibuja capas Gerber y ficheros de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan; probado en un ordenador con entradas normales y dañadas, no con una colección de ficheros reales. |
 | Línea de comandos | 🟡 | `eh3d-gerberview` ejecuta las mismas funciones que la biblioteca e imprime el resultado; cada error vuelve como mensaje y un código de salida distinto de cero. |
-| Pruebas | 🟡 | 271 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. |
+| Pruebas | 🟡 | 284 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. |
 | Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los ficheros recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
 | Ventana | 🟠 | Escrita (egui, `--features gui`): añadir o soltar varias capas y ficheros de taladros, mostrar u ocultar cada una, zoom y desplazamiento, medir, comprobar la alineación, exportar la imagen en SVG; su lógica está probada, pero todavía no se ha compilado ni visto en una pantalla. |
 | Hardware real | 🔴 | No probado: nada de esto se ha ejecutado en una máquina. |
@@ -56,7 +56,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 
 * **Las formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, rectangulares, ovalados), pistas con su ancho, regiones y arcos, todo en milímetros sean cuales sean las unidades del fichero; los agujeros de un fichero de taladrado son discos del diámetro de su herramienta. Los bloques de repetición se dibujan como sus copias, hasta `step_repeat_max_commands` órdenes. Las copias se hacen primero a lo largo de Y y después de X, y cada una empieza con la apertura, la polaridad y las transformaciones con las que empezó el bloque. La polaridad clara quita cobre en el orden del fichero, las aperturas de bloque se dibujan en cada estampado, y los agujeros de apertura, las aperturas poligonales y todas las primitivas de macro (también las que borran, moiré y thermal) se hacen como son (`compose_layers`); una forma recortada pasa a ser una región, y cada hueco se une a su contorno con una ranura de ancho cero. Lo que no se puede dibujar con exactitud (una macro ilegible, una repetición o una composición por encima de su límite, una imagen negativa) se lista, una vez cada cosa. Una pista trazada con una apertura rectangular es el rectángulo barrido (el segmento y la apertura, un polígono), no una línea de extremos redondos.
 * **La imagen** (`src/svg.rs`): cada capa es un grupo con su color (por la extensión del fichero) y su transparencia, la placa vista desde arriba con y hacia arriba; una lista vacía de capas da una imagen pequeña vacía, y los nombres y colores se escapan y comprueban.
-* **Medidas y comprobaciones** (`src/measure.rs`, `src/align.rs`): la pista más estrecha, la distancia entre dos pads, el hueco mínimo entre pads redondos y pistas (de borde a borde, 0 donde se tocan), las capas con el centro desplazado y los agujeros que no caen dentro del cobre. `check` avisa cuando no hay capas que comparar en vez de afirmar que coinciden, y `measure` toma exactamente una capa. Todos los comandos aceptan además `--max-bytes N` (un fichero mayor se rechaza antes de leerlo, con el mensaje en el idioma del sistema) y `--arc-tolerance MM` (la precisión de los arcos). Los agujeros se comprueban contra la capa de cobre, reconocida por su atributo `.FileFunction` o por su nombre (`copper_layer_by_role`).
+* **Medidas y comprobaciones** (`src/measure.rs`, `src/align.rs`): la pista más estrecha, la distancia entre dos pads, el hueco mínimo entre pads redondos y pistas (de borde a borde, 0 donde se tocan), las capas con el centro desplazado y los agujeros que no caen dentro del cobre. `check` avisa cuando no hay capas que comparar en vez de afirmar que coinciden, y `measure` toma exactamente una capa. Todos los comandos aceptan además `--max-bytes N` (un fichero mayor se rechaza antes de leerlo, con el mensaje en el idioma del sistema) y `--arc-tolerance MM` (la precisión de los arcos). Los agujeros se comprueban contra la capa de cobre, reconocida por su atributo `.FileFunction` o por su nombre (`copper_layer_by_role`). Una capa se colorea según lo que dice su atributo `.FileFunction` (cobre de arriba, de abajo o interior, máscara, serigrafía, pasta, contorno) y `render` la nombra con esa función; si no lo hay, o `colour_by_attribute` está apagado, se usa la extensión.
 * **Se dice lo que puede faltar:** la ventana muestra los avisos de los lectores (en su idioma) y lo que de un fichero no se dibuja exactamente, `measure`, `ruler` y `gap` lo escriben en la salida de errores, y `--exact` rechaza además un fichero sin orden de fin o sin unidades, o cuyo formato de coordenadas o ceros hubo que suponer. `check` informa de las capas sin nada que dibujar, de un fichero de taladros sin ningún taladro y de una ranura fuera del cobre, y `gap --min` no da por buena la comprobación cuando puede faltar cobre en una capa.
 
 ## 🧩 Papel en EH3D
@@ -98,7 +98,7 @@ En la ventana, cada capa tiene su propia opacidad y su sitio en la pila, se avis
 
 La biblioteca es `eh3d_gerberviewer` (`use eh3d_gerberviewer::...`); la línea de comandos es `eh3d-gerberview`. Las órdenes son estas; cada una imprime su resultado por la salida estándar e informa de un error por la salida de errores con un código de salida distinto de cero. No hay acceso a la red.
 
-El código de salida sigue la convención de la suite: 0 si la ejecución fue bien, 1 si falló el trabajo (por ejemplo un fichero que no se puede leer) y 64 si la línea de comandos se usó mal (un comando u opción desconocidos, o algo que un comando necesita y falta). `gap --min` termina con 2 si la separación es menor que el mínimo: la comprobación se hizo y no se superó. `check` termina con 2 cuando no se supera, y también cuando no encuentra nada pero no ha podido comprobar una parte de los ficheros (una capa que no se dibuja exactamente o que puede estar cortada, ficheros de taladros sin capa de cobre contra la que comprobar los agujeros, nada que comparar): ese resultado no es concluyente, no es un aprobado. `inconclusive_exit_zero = yes` en el fichero de `--config` termina con 0 una ejecución no concluyente, y la salida lo sigue diciendo.
+El código de salida sigue la convención de la suite: 0 si la ejecución fue bien, 1 si una comprobación no se supera o falló el trabajo (por ejemplo un fichero que no se puede leer) y 2 si la línea de comandos se usó mal (un comando u opción desconocidos, o algo que un comando necesita y falta). `gap --min` termina con 1 si la separación es menor que el mínimo: la comprobación se hizo y no se superó. `check` termina con 1 cuando no se supera, y también cuando no encuentra nada pero no ha podido comprobar una parte de los ficheros (una capa que no se dibuja exactamente o que puede estar cortada, ficheros de taladros sin capa de cobre contra la que comprobar los agujeros, nada que comparar): ese resultado no es concluyente, no es un aprobado. `inconclusive_exit_zero = yes` en el fichero de `--config` termina con 0 una ejecución no concluyente, y la salida lo sigue diciendo.
 
 ```text
 EH3D-GERBERVIEWER/
@@ -180,7 +180,7 @@ Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot 
 
 ## 🧪 Pruebas
 
-El conjunto tiene 271 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
+El conjunto tiene 284 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilación y publicación
 
@@ -272,7 +272,7 @@ EH3D-GERBERVIEWER/
 
 **Siguiente**
 
-* Ver la ventana en una pantalla y completarla: resaltar los pads y las pistas que nombra una medida de la regla.
+* Ver la ventana en una pantalla y completarla: comprobar que los pads y las pistas que marca tras una medida son los correctos.
 * Dibujar cada capa con su opacidad como un todo, para que no se sume donde se solapan las formas de una capa.
 * Probarlo con ficheros reales y con los demás programas de la suite.
 

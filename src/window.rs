@@ -16,11 +16,11 @@ use crate::eh3dfile::{self, JobFile};
 use crate::lang::{fill, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
 use crate::looks_like_drill;
-use crate::measure::{min_clearance, min_track_width, pad_centres};
+use crate::measure::{min_clearance, narrowest_track, pad_centres};
 use crate::ruler::{measure_points, snap, Measurement, SnapKind, Snapped, Unit};
 use crate::scene::{from_excellon, Bounds, Scene, SceneOptions, Shape};
 use crate::settings::Settings;
-use crate::svg::{default_color, render, Layer as SvgLayer};
+use crate::svg::{attribute_color, attribute_label, default_color, render, Layer as SvgLayer};
 use crate::viewport::Viewport;
 use eh3d_parser_gerber::{
     read_file_limited, Diagnostic, InputError, InputLimits, ReadError, Severity,
@@ -250,6 +250,10 @@ pub struct LayerView {
     pub scene: Scene,
     pub drawing: Drawing,
     pub rgb: (u8, u8, u8),
+    /// What the attribute `.FileFunction` of the file says the layer is (`Copper L2 Inr`); none for a drill file or a file without it.
+    pub function: Option<String>,
+    /// The colour that the attribute `.FileFunction` gives, used when `colour_by_attribute` is on.
+    pub function_rgb: Option<(u8, u8, u8)>,
     pub visible: bool,
     /// The opacity of this layer alone; the one of the parameters when there is none.
     pub opacity: Option<f64>,
@@ -386,6 +390,8 @@ pub fn layer_from_bytes(
 ) -> Result<LayerView, String> {
     let text = String::from_utf8_lossy(bytes);
     let mut role = Role::Other;
+    let mut function = None;
+    let mut function_rgb = None;
     let (scene, drill, errors, warnings) = if drill || looks_like_drill(&text) {
         let file = eh3d_parser_excellon::parse(&text);
         let errors = file
@@ -402,6 +408,8 @@ pub fn layer_from_bytes(
     } else {
         let file = eh3d_parser_gerber::parse(&text);
         role = role_of(&name, &file.attributes);
+        function = attribute_label(&file.attributes);
+        function_rgb = attribute_color(&file.attributes).map(parse_hex);
         let errors = file
             .diagnostics
             .iter()
@@ -433,6 +441,8 @@ pub fn layer_from_bytes(
         scene,
         drawing,
         rgb,
+        function,
+        function_rgb,
         visible: true,
         opacity: None,
         job: None,
@@ -506,6 +516,8 @@ pub struct Window {
     /// The project whose job is open.
     pub project: Option<PathBuf>,
     pub ruler: RulerState,
+    /// The shapes the last measure points at, as (layer, shape): the narrowest track and the two shapes of the smallest gap. The picture draws them in the colour of the accent.
+    pub highlight: Vec<(usize, usize)>,
 }
 
 impl Window {
@@ -521,6 +533,7 @@ impl Window {
             settings: Settings::default(),
             project: None,
             ruler: RulerState::default(),
+            highlight: Vec::new(),
         }
     }
 
@@ -614,7 +627,8 @@ impl Window {
             }
         };
         match read_layer(path, self.lang, arc, self.settings.compose()) {
-            Ok(layer) => {
+            Ok(mut layer) => {
+                self.colour_by_function(&mut layer);
                 let b = layer.scene.bounds();
                 self.status = Status::Opened {
                     name: layer.name.clone(),
@@ -626,6 +640,7 @@ impl Window {
                 self.layers.push(layer);
                 self.selected = Some(self.layers.len() - 1);
                 self.report = warnings;
+                self.highlight.clear();
                 self.clear_ruler();
                 true
             }
@@ -636,11 +651,21 @@ impl Window {
         }
     }
 
+    /// Gives a layer the colour its attribute `.FileFunction` says, unless `colour_by_attribute` is off or the file has none.
+    fn colour_by_function(&self, layer: &mut LayerView) {
+        if self.settings.colour_by_attribute {
+            if let Some(rgb) = layer.function_rgb {
+                layer.rgb = rgb;
+            }
+        }
+    }
+
     /// Takes a layer out.
     pub fn remove_layer(&mut self, index: usize) {
         if index < self.layers.len() {
             self.layers.remove(index);
             self.report.clear();
+            self.highlight.clear();
             self.clear_ruler();
             let last = self.layers.len().saturating_sub(1);
             self.selected = if self.layers.is_empty() {
@@ -693,10 +718,13 @@ impl Window {
             "drill",
         ];
         let read = eh3dfile::read_job(path, &kinds).and_then(|job| {
-            let layers = job
+            let mut layers = job
                 .iter()
                 .map(|f| job_layer(f, lang, arc, self.settings.compose()))
                 .collect::<Result<Vec<_>, _>>()?;
+            for layer in &mut layers {
+                self.colour_by_function(layer);
+            }
             Ok((layers, eh3dfile::state(&eh3dfile::KIT, path)?))
         });
         let name = file_name(path);
@@ -711,6 +739,7 @@ impl Window {
                 self.selected = Some(count - 1);
                 self.project = Some(path.to_path_buf());
                 self.report = self.all_warnings();
+                self.highlight.clear();
                 self.clear_ruler();
                 self.status = if state.out_of_date {
                     Status::ProjectStale { name }
@@ -762,6 +791,7 @@ impl Window {
         ) {
             Ok(notices) => {
                 self.report = notices.into_iter().map(Report::Notice).collect();
+                self.highlight.clear();
                 let warnings = self.all_warnings();
                 self.report.extend(warnings);
                 self.status = Status::ProjectSaved {
@@ -823,6 +853,7 @@ impl Window {
             }
         });
         self.report.clear();
+        self.highlight.clear();
         self.clear_ruler();
         true
     }
@@ -962,12 +993,21 @@ impl Window {
             return false;
         };
         let scene = &layer.scene;
-        let mut out = vec![match min_track_width(scene) {
-            Some(w) => Report::Narrowest(w),
+        let index = self.selected.unwrap_or(0);
+        let mut marked = Vec::new();
+        let mut out = vec![match narrowest_track(scene) {
+            Some((w, shape)) => {
+                marked.push((index, shape));
+                Report::Narrowest(w)
+            }
             None => Report::NoTracks,
         }];
         match min_clearance(scene) {
-            Ok(Some((gap_mm, a, b))) => out.push(Report::Gap { gap_mm, a, b }),
+            Ok(Some((gap_mm, a, b))) => {
+                marked.push((index, a));
+                marked.push((index, b));
+                out.push(Report::Gap { gap_mm, a, b });
+            }
             Ok(None) => out.push(Report::FewShapes),
             Err(why) => {
                 self.status = Status::Failed(why);
@@ -985,6 +1025,7 @@ impl Window {
         }
         out.extend(layer_warnings(layer, self.lang));
         self.report = out;
+        self.highlight = marked;
         true
     }
 
@@ -1054,6 +1095,7 @@ impl Window {
         }
         out.extend(self.all_warnings());
         self.report = out;
+        self.highlight.clear();
         true
     }
 
@@ -1259,6 +1301,17 @@ mod tests {
             .text(Lang::En)
             .starts_with("Narrowest track: 0.500"));
         assert!(w.report[0].text(Lang::Es).starts_with("Pista más estrecha"));
+        // the narrowest track is marked, and a new layer or a new report takes the mark away
+        assert!(!w.highlight.is_empty());
+        for (layer, shape) in w.highlight.clone() {
+            assert_eq!(layer, 0);
+            assert!(shape < w.layers[0].scene.shapes.len());
+        }
+        let (width, shape) = narrowest_track(&w.layers[0].scene).unwrap();
+        assert_eq!(width, 0.5);
+        assert!(w.highlight.contains(&(0, shape)));
+        assert!(w.add_layer(&file_in(&dir, "bottom.gbl", COPPER)));
+        assert!(w.highlight.is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 

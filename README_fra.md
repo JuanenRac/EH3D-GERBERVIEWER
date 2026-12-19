@@ -17,7 +17,7 @@
 
 ---
 
-**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-gerberview`) avec 271 tests exécutés sur un ordinateur : dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent. Il a une fenêtre (compilée avec `--features gui`) qui montre les couches l'une sur l'autre avec zoom et déplacement, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
+**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-gerberview`) avec 284 tests exécutés sur un ordinateur : dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent. Il a une fenêtre (compilée avec `--features gui`) qui montre les couches l'une sur l'autre avec zoom et déplacement, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.4` |
 | Maturité | Fonctionnel |
-| Tests | 271 |
+| Tests | 284 |
 | Pile technique | Rust |
 | Sur du matériel réel | Non essayé : rien ici n'a fonctionné sur une machine |
 
@@ -46,7 +46,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 |---|---|---|
 | Cœur | 🟡 | dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent ; testé sur un ordinateur avec des entrées normales et abîmées, pas avec une collection de fichiers réels. |
 | Ligne de commande | 🟡 | `eh3d-gerberview` exécute les mêmes fonctions que la bibliothèque et affiche le résultat ; chaque erreur revient sous forme de message et de code de sortie non nul. |
-| Tests | 🟡 | 271 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. |
+| Tests | 🟡 | 284 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. |
 | Sécurité | 🟡 | Rust sûr et simple (`forbid(unsafe_code)`) : rien ne panique sur les fichiers reçus et une mauvaise valeur est une erreur avec sa raison ; pas de revue indépendante. |
 | Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ajouter ou déposer plusieurs couches et fichiers de perçage, afficher ou masquer chacune, zoom et déplacement, mesurer, vérifier l'alignement, exporter l'image en SVG ; sa logique est testée, mais elle n'a pas encore été compilée ni vue sur un écran. |
 | Matériel réel | 🔴 | Non essayé : rien ici n'a été exécuté sur une machine. |
@@ -56,7 +56,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 
 * **Les formes** (`src/scene.rs`, `eh3d-geometry`) : pastilles (rondes, rectangulaires, oblongues), pistes avec leur largeur, régions et arcs, le tout en millimètres quelles que soient les unités du fichier ; les trous d'un fichier de perçage deviennent des disques du diamètre de leur outil. Les blocs de répétition sont dessinés comme leurs copies, jusqu'à `step_repeat_max_commands` commandes. Les copies sont faites d'abord le long de Y puis de X, et chacune commence avec l'ouverture, la polarité et les transformations du début du bloc. La polarité claire retire du cuivre dans l'ordre du fichier, les ouvertures de bloc sont dessinées à chaque flash, et les trous d'ouverture, les ouvertures polygonales et toutes les primitives de macro (y compris celles qui effacent, moiré et thermal) sont réalisés tels quels (`compose_layers`) ; une forme découpée devient une région, chaque trou étant relié à son contour par une fente de largeur nulle. Ce qui ne peut pas être dessiné exactement (une macro illisible, une répétition ou une composition au-delà de sa limite, une image négative) est listé, une fois chacun. Une piste tracée avec une ouverture rectangulaire est le rectangle balayé (le segment et l'ouverture, un polygone), et non une ligne à bouts ronds.
 * **L'image** (`src/svg.rs`) : chaque couche est un groupe avec sa couleur (d'après l'extension du fichier) et sa transparence, la carte vue de dessus avec y vers le haut ; une liste vide de couches donne une petite image vide, et les noms et couleurs sont échappés et vérifiés.
-* **Mesures et contrôles** (`src/measure.rs`, `src/align.rs`) : la piste la plus étroite, la distance entre deux pastilles, l'espace minimal entre pastilles rondes et pistes (bord à bord, 0 là où elles se touchent), les couches dont le centre est décalé et les trous qui ne tombent pas dans le cuivre. `check` dit quand il n'y a pas de couches à comparer au lieu d'affirmer qu'elles s'alignent, et `measure` prend exactement une couche. Chaque commande accepte aussi `--max-bytes N` (un fichier plus grand est refusé avant d'être lu, avec le message dans la langue du système) et `--arc-tolerance MM` (la précision des arcs). Les trous sont vérifiés contre la couche de cuivre, reconnue à son attribut `.FileFunction` ou à son nom (`copper_layer_by_role`).
+* **Mesures et contrôles** (`src/measure.rs`, `src/align.rs`) : la piste la plus étroite, la distance entre deux pastilles, l'espace minimal entre pastilles rondes et pistes (bord à bord, 0 là où elles se touchent), les couches dont le centre est décalé et les trous qui ne tombent pas dans le cuivre. `check` dit quand il n'y a pas de couches à comparer au lieu d'affirmer qu'elles s'alignent, et `measure` prend exactement une couche. Chaque commande accepte aussi `--max-bytes N` (un fichier plus grand est refusé avant d'être lu, avec le message dans la langue du système) et `--arc-tolerance MM` (la précision des arcs). Les trous sont vérifiés contre la couche de cuivre, reconnue à son attribut `.FileFunction` ou à son nom (`copper_layer_by_role`). Une couche est colorée selon son attribut `.FileFunction` (cuivre dessus, dessous ou interne, masque, sérigraphie, pâte, contour) et `render` la nomme avec cette fonction ; sans attribut, ou avec `colour_by_attribute` éteint, l'extension est utilisée.
 * **Ce qui peut manquer est dit :** la fenêtre montre les avertissements des lecteurs (dans sa langue) et ce qui d'un fichier n'est pas dessiné exactement, `measure`, `ruler` et `gap` l'écrivent sur la sortie d'erreur, et `--exact` refuse aussi un fichier sans commande de fin ou sans unités, ou dont le format des coordonnées ou les zéros ont dû être supposés. `check` signale les couches qui n'ont rien à dessiner, un fichier de perçage sans aucun trou et une fente hors du cuivre, et `gap --min` n'est pas réussi quand du cuivre peut manquer dans une couche.
 
 ## 🧩 Rôle dans EH3D
@@ -98,7 +98,7 @@ Dans la fenêtre, chaque couche a sa propre opacité et sa place dans la pile, u
 
 La bibliothèque est `eh3d_gerberviewer` (`use eh3d_gerberviewer::...`) ; la ligne de commande est `eh3d-gerberview`. Les commandes sont celles-ci ; chacune affiche son résultat sur la sortie standard et signale une erreur sur la sortie d'erreur avec un code de sortie non nul. Il n'y a pas d'accès réseau.
 
-Le code de sortie suit la convention de la suite : 0 si l'exécution s'est bien passée, 1 si le travail a échoué (par exemple un fichier illisible) et 64 si la ligne de commande a été mal utilisée (une commande ou une option inconnue, ou quelque chose dont une commande a besoin et qui manque). `gap --min` se termine par 2 quand l'écart est inférieur au minimum : la vérification a été faite et n'a pas été réussie. `check` se termine par 2 quand il n'est pas réussi, et aussi quand il ne trouve rien mais n'a pas pu vérifier une partie des fichiers (une couche non dessinée exactement ou peut-être tronquée, des fichiers de perçage sans couche de cuivre pour les trous, rien à comparer) : ce résultat est non concluant, pas une réussite. `inconclusive_exit_zero = yes` dans le fichier de `--config` termine une exécution non concluante avec 0, et la sortie le dit toujours.
+Le code de sortie suit la convention de la suite : 0 si l'exécution s'est bien passée, 1 si une vérification n'est pas réussie ou si le travail a échoué (par exemple un fichier illisible) et 2 si la ligne de commande a été mal utilisée (une commande ou une option inconnue, ou quelque chose dont une commande a besoin et qui manque). `gap --min` se termine par 1 quand l'écart est inférieur au minimum : la vérification a été faite et n'a pas été réussie. `check` se termine par 1 quand il n'est pas réussi, et aussi quand il ne trouve rien mais n'a pas pu vérifier une partie des fichiers (une couche non dessinée exactement ou peut-être tronquée, des fichiers de perçage sans couche de cuivre pour les trous, rien à comparer) : ce résultat est non concluant, pas une réussite. `inconclusive_exit_zero = yes` dans le fichier de `--config` termine une exécution non concluante avec 0, et la sortie le dit toujours.
 
 ```text
 EH3D-GERBERVIEWER/
@@ -180,7 +180,7 @@ Pour prendre une capture de la fenêtre sans l'ouvrir à la main, lancez-la avec
 
 ## 🧪 Tests
 
-La suite compte 271 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
+La suite compte 284 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilation et publication
 
@@ -272,7 +272,7 @@ EH3D-GERBERVIEWER/
 
 **Ensuite**
 
-* Voir la fenêtre sur un écran et la compléter : mettre en évidence les pastilles et les pistes qu'une mesure de la règle nomme.
+* Voir la fenêtre sur un écran et la compléter : vérifier que les pastilles et les pistes qu'elle marque après une mesure sont les bonnes.
 * Dessiner chaque couche avec son opacité d'un seul bloc, pour qu'elle ne s'additionne pas là où les formes d'une couche se chevauchent.
 * L'essayer avec des fichiers réels et avec les autres programmes de la suite.
 

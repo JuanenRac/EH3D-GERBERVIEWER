@@ -16,17 +16,26 @@ pub fn distance(a: (f64, f64), b: (f64, f64)) -> f64 {
 
 /// The narrowest track of the layer, or `None` without tracks.
 pub fn min_track_width(scene: &Scene) -> Option<f64> {
+    narrowest_track(scene).map(|(w, _)| w)
+}
+
+/// The narrowest track of the layer with the number of its shape (the first one when several are as narrow), or `None` without tracks.
+pub fn narrowest_track(scene: &Scene) -> Option<(f64, usize)> {
     scene
         .shapes
         .iter()
-        .filter_map(|s| {
+        .enumerate()
+        .filter_map(|(i, s)| {
             if let Shape::Stroke { w, .. } = s {
-                Some(*w)
+                Some((*w, i))
             } else {
                 None
             }
         })
-        .fold(None, |m: Option<f64>, w| Some(m.map_or(w, |x| x.min(w))))
+        .fold(None, |m: Option<(f64, usize)>, (w, i)| match m {
+            Some((x, _)) if x <= w => m,
+            _ => Some((w, i)),
+        })
 }
 
 /// The centres of the flashed pads, in the order of the file.

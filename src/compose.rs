@@ -38,6 +38,7 @@ const NO_PEN: &str = "a track with no usable aperture is not drawn";
 const NO_ROUND_PEN: &str = "an arc with no round pen is not drawn";
 const OBROUND_PEN: &str =
     "a track with an obround pen is drawn with the rectangle that holds the pen";
+const NEGATIVE_AS_POSITIVE: &str = "a negative image is drawn as positive";
 const IMAGE_NOT_APPLIED: &str =
     "the offset, scale, mirror, turn or axis exchange of the whole image is not applied";
 const STRETCHED_NOT_DRAWN: &str =
@@ -86,8 +87,9 @@ pub fn gerber_scene(file: &GerberFile, options: &SceneOptions, compose: &Compose
     if !composing && !file.image.is_identity() {
         note(&mut scene, IMAGE_NOT_APPLIED);
     }
-    if file.image.negative {
-        note(&mut scene, "a negative image is drawn as positive");
+    // a negative image is drawn inverted only by the composition, and it says so itself when it cannot
+    if file.image.negative && !composing {
+        note(&mut scene, NEGATIVE_AS_POSITIVE);
     }
     scene
 }
@@ -95,6 +97,7 @@ pub fn gerber_scene(file: &GerberFile, options: &SceneOptions, compose: &Compose
 /// Whether a file has anything that adding shapes one over the other does not draw as it is.
 pub fn needs_composition(file: &GerberFile) -> bool {
     !file.image.is_identity()
+        || file.image.negative
         || commands_need(file, &file.commands)
         || file.apertures.values().any(|a| match a {
             Aperture::Block { commands } => commands_need(file, commands),
@@ -132,18 +135,15 @@ fn flash_needs(file: &GerberFile, aperture: &Aperture) -> bool {
     }
 }
 
-/// What the transforms of the apertures (`LM`, `LR`, `LS`) would change in a track and is not applied to it, and what a scale of the image (`SF`) that differs between the axes
-/// would change in a track or an arc: a round pen would not stay round, nor an arc part of a circle.
+/// What a scale of the image (`SF`) that differs between the axes would change in a track or an arc: a round pen would not stay round, nor an arc part of a circle. The
+/// transforms of the apertures (`LM`, `LR`, `LS`) are in the pen of every track and need no note: a round pen is scaled, a rectangular one is turned by a right angle or
+/// mirrored, and a pen that cannot be drawn is told by `NO_PEN` when the track is made.
 fn tracks_under_transforms(file: &GerberFile, commands: &[Command], scene: &mut Scene) {
-    let (mut aperture, mut mirror, mut rotation, mut scale, mut region) =
-        (None, Mirror::None, 0.0, 1.0, false);
+    let (mut aperture, mut region) = (None, false);
     let stretched = (file.image.scale.0.abs() - file.image.scale.1.abs()).abs() > 1e-12;
     for c in commands {
         match &c.op {
             Operation::SelectAperture(n) => aperture = file.apertures.get(n),
-            Operation::LoadMirror(m) => mirror = *m,
-            Operation::LoadRotation(r) => rotation = *r,
-            Operation::LoadScale(s) => scale = *s,
             Operation::RegionStart => region = true,
             Operation::RegionEnd => region = false,
             Operation::Line { .. } | Operation::Arc { .. } => {
@@ -151,19 +151,6 @@ fn tracks_under_transforms(file: &GerberFile, commands: &[Command], scene: &mut 
                 let arc = matches!(c.op, Operation::Arc { .. });
                 if stretched && (arc || (!region && round)) {
                     note(scene, STRETCHED_NOT_DRAWN);
-                }
-                // the transforms of the apertures change nothing in the contour of a region
-                if region {
-                    continue;
-                }
-                if scale != 1.0 {
-                    note(scene, "a scale of the apertures is not drawn");
-                }
-                if !round && rotation != 0.0 {
-                    note(scene, "a rotation of the apertures is not drawn");
-                }
-                if !round && mirror != Mirror::None {
-                    note(scene, "a mirror of the apertures is not drawn");
                 }
             }
             _ => {}
@@ -830,6 +817,44 @@ fn turned_over(image: &Image, mut group: Option<usize>) -> bool {
     over
 }
 
+/// The opposite of a layer, for a negative image (`IPNEG`): what the box of everything the layer draws holds and the layer does not. `None` when there is nothing to
+/// invert or a cut could not be made (the layer is then drawn as it is, and the note says so).
+fn inverted(layer: &Canvas, cutter: &mut Cutter) -> Option<Canvas> {
+    let [x0, y0, x1, y1] = layer.pieces.iter().map(bbox).fold(
+        [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ],
+        |b, p| {
+            [
+                b[0].min(p[0]),
+                b[1].min(p[1]),
+                b[2].max(p[2]),
+                b[3].max(p[3]),
+            ]
+        },
+    );
+    if ![x0, y0, x1, y1].iter().all(|v| v.is_finite()) || x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let mut opposite = Canvas {
+        pieces: vec![Piece::Whole(Shape::Rect {
+            x: (x0 + x1) / 2.0,
+            y: (y0 + y1) / 2.0,
+            w: x1 - x0,
+            h: y1 - y0,
+        })],
+    };
+    for piece in &layer.pieces {
+        if !opposite.erase(piece, cutter) {
+            return None;
+        }
+    }
+    Some(opposite)
+}
+
 fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Scene {
     let mut scene = Scene::default();
     let mut file = std::borrow::Cow::Borrowed(file);
@@ -884,6 +909,12 @@ fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Sce
             } else if !layer.erase(&piece, &mut cutter) {
                 note(&mut scene, CLEAR_NOT_REMOVED);
             }
+        }
+    }
+    if file.image.negative {
+        match inverted(&layer, &mut cutter) {
+            Some(opposite) => layer = opposite,
+            None => note(&mut scene, NEGATIVE_AS_POSITIVE),
         }
     }
     scene.shapes = layer

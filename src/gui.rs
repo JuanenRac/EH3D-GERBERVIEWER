@@ -186,6 +186,7 @@ impl App {
                         let selected = self.win.selected == Some(i);
                         if ui.selectable_label(selected, text).clicked() {
                             self.win.selected = Some(i);
+                            self.win.highlight.clear();
                         }
                         if ui.small_button(Msg::Remove.tr(lang)).clicked() {
                             remove = Some(i);
@@ -360,11 +361,29 @@ impl App {
         let px = |mm: f64| (mm * scale) as f32;
         let painter = painter.with_clip_rect(rect);
         let usual = self.win.opacity();
-        for layer in self.win.layers.iter().filter(|l| l.visible) {
+        for (li, layer) in self
+            .win
+            .layers
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.visible)
+        {
             let alpha = (layer.opacity.unwrap_or(usual).clamp(0.0, 1.0) * 255.0).round() as u8;
             let (r, g, b) = layer.rgb;
-            let colour = Color32::from_rgba_unmultiplied(r, g, b, alpha);
-            for (shape, tris) in layer.drawing.shapes.iter().zip(&layer.drawing.tris) {
+            let layer_colour = Color32::from_rgba_unmultiplied(r, g, b, alpha);
+            for (si, (shape, tris)) in layer
+                .drawing
+                .shapes
+                .iter()
+                .zip(&layer.drawing.tris)
+                .enumerate()
+            {
+                // what the last measure found (the narrowest track, the two shapes of the smallest gap) in the colour of the accent
+                let colour = if self.win.highlight.contains(&(li, si)) {
+                    ACCENT
+                } else {
+                    layer_colour
+                };
                 match shape {
                     Shape::Disc { x, y, r } => {
                         painter.circle_filled(at(*x, *y), px(*r).max(0.6), colour);

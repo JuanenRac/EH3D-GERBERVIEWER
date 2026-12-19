@@ -36,6 +36,52 @@ pub fn default_color(file_name: &str) -> &'static str {
     }
 }
 
+/// The values of the attribute `.FileFunction` of a layer (`Copper`, `L2`, `Inr`), empty when it has none.
+fn file_function(attributes: &[eh3d_parser_gerber::Attribute]) -> Vec<&str> {
+    attributes
+        .iter()
+        .find(|a| a.kind == "TF" && a.name == ".FileFunction")
+        .map(|a| a.values.iter().map(|v| v.trim()).collect())
+        .unwrap_or_default()
+}
+
+/// A colour for a layer from what the attribute `.FileFunction` of its file says (copper of the top, of the bottom or of an inner layer, mask, legend, paste, outline), or `None`
+/// when the file has no attribute or the function is not one that has a colour. The colours of the extensions of `default_color` are kept for the same functions.
+pub fn attribute_color(attributes: &[eh3d_parser_gerber::Attribute]) -> Option<&'static str> {
+    let values = file_function(attributes);
+    let side = |v: &[&str]| {
+        v.iter()
+            .skip(1)
+            .find_map(|s| match s.to_ascii_lowercase().as_str() {
+                "top" => Some(0),
+                "bot" => Some(1),
+                "inr" => Some(2),
+                _ => None,
+            })
+    };
+    match values.first().copied()? {
+        "Copper" => Some(match side(&values) {
+            Some(1) => "#3c7bc8",
+            Some(2) => "#b5651d",
+            _ => "#c8a33c",
+        }),
+        "Soldermask" => Some("#2e8b57"),
+        "Legend" => Some("#e8e8e8"),
+        "Paste" => Some("#9aa0a6"),
+        "Profile" => Some("#ffd700"),
+        _ => None,
+    }
+}
+
+/// The name of a layer from what the attribute `.FileFunction` says (`Copper L2 Inr`), or `None` when the file has no attribute.
+pub fn attribute_label(attributes: &[eh3d_parser_gerber::Attribute]) -> Option<String> {
+    let values: Vec<&str> = file_function(attributes)
+        .into_iter()
+        .filter(|v| !v.is_empty())
+        .collect();
+    (!values.is_empty()).then(|| values.join(" "))
+}
+
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")

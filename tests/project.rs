@@ -196,7 +196,7 @@ fn nothing_is_written_when_there_is_nothing_to_save_or_a_name_is_not_safe() {
 }
 
 #[test]
-fn the_command_line_draws_the_job_into_the_project_and_ends_with_2_when_it_is_out_of_date() {
+fn the_command_line_draws_the_job_into_the_project_and_ends_with_1_when_it_is_out_of_date() {
     let dir = tempfile::tempdir().unwrap();
     let path = project(dir.path(), COPPER);
     let run = |args: &[&str]| {
@@ -216,12 +216,12 @@ fn the_command_line_draws_the_job_into_the_project_and_ends_with_2_when_it_is_ou
     assert!(text.contains("layers/top.gbr (copper)"), "{text}");
     assert!(text.contains("layers.svg"), "{text}");
     write_job(&path, OTHER);
-    assert_eq!(run(&["info"]).status.code(), Some(2));
+    assert_eq!(run(&["info"]).status.code(), Some(1));
     let wrong = Command::new(BIN)
         .args(["project", "nothing"])
         .output()
         .expect("the program runs");
-    assert_eq!(wrong.status.code(), Some(64));
+    assert_eq!(wrong.status.code(), Some(2));
     assert_eq!(RESULT_DIR, "result/");
 }
 

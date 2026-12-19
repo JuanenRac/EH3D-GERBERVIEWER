@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-//! The exit codes of the convention of the suite on the command line: 0 for a run that went well, 1 for a failure of the work (a file that is not there), 64 for a wrong use.
+//! The exit codes of the convention of the suite on the command line: 0 for a run that went well, 1 for a failure of the work (a file that is not there), 2 for a wrong use.
 
 use std::process::Command;
 
@@ -28,18 +28,18 @@ fn a_run_that_goes_well_ends_with_0() {
 }
 
 #[test]
-fn an_unknown_command_or_option_ends_with_64() {
+fn an_unknown_command_or_option_ends_with_2() {
     let (c, e) = code(&["frobnicate"]);
-    assert_eq!((c, e.contains("unknown command")), (64, true), "{e}");
+    assert_eq!((c, e.contains("unknown command")), (2, true), "{e}");
     let (c, e) = code(&["info", "--oops", "examples/sample.gtl"]);
-    assert_eq!((c, e.contains("unknown option")), (64, true), "{e}");
+    assert_eq!((c, e.contains("unknown option")), (2, true), "{e}");
 }
 
 #[test]
-fn what_a_command_needs_and_is_missing_ends_with_64() {
+fn what_a_command_needs_and_is_missing_ends_with_2() {
     for args in [&["info"][..], &["measure"], &["check"], &["render"]] {
         let (c, e) = code(args);
-        assert_eq!(c, 64, "{args:?}: {e}");
+        assert_eq!(c, 2, "{args:?}: {e}");
     }
 }
 
@@ -50,7 +50,7 @@ fn a_file_that_cannot_be_read_ends_with_1() {
 }
 
 #[test]
-fn an_option_of_another_command_ends_with_64_and_names_both() {
+fn an_option_of_another_command_ends_with_2_and_names_both() {
     for (args, option, command) in [
         (
             vec!["info", "examples/sample.gtl", "--exact"],
@@ -80,15 +80,15 @@ fn an_option_of_another_command_ends_with_64_and_names_both() {
         ),
     ] {
         let (c, e) = code(&args);
-        assert_eq!(c, 64, "{args:?}: {e}");
+        assert_eq!(c, 2, "{args:?}: {e}");
         assert!(e.contains(option) && e.contains(command), "{args:?}: {e}");
     }
 }
 
 #[test]
-fn an_opacity_above_one_ends_with_64_and_one_is_accepted() {
+fn an_opacity_above_one_ends_with_2_and_one_is_accepted() {
     let (c, e) = code(&["render", "out.svg", "examples/sample.gtl", "--opacity", "7"]);
-    assert_eq!(c, 64, "{e}");
+    assert_eq!(c, 2, "{e}");
     assert!(
         e.contains("--opacity") && e.contains("must be from 0 to 1"),
         "{e}"

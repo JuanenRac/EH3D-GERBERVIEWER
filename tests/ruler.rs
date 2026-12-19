@@ -273,22 +273,22 @@ fn the_ruler_command_measures_the_pads_of_the_example_in_each_unit() {
 }
 
 #[test]
-fn the_ruler_command_ends_with_64_for_a_wrong_use() {
-    assert_eq!(run(&["ruler", GTL, "1", "2", "3"]).0, Some(64));
-    assert_eq!(run(&["ruler", GTL, "a", "2", "3", "4"]).0, Some(64));
+fn the_ruler_command_ends_with_2_for_a_wrong_use() {
+    assert_eq!(run(&["ruler", GTL, "1", "2", "3"]).0, Some(2));
+    assert_eq!(run(&["ruler", GTL, "a", "2", "3", "4"]).0, Some(2));
     assert_eq!(
         run(&["ruler", GTL, "1", "2", "3", "4", "--unit", "yd"]).0,
-        Some(64)
+        Some(2)
     );
     assert_eq!(
         run(&["ruler", GTL, "1", "2", "3", "4", "--snap-tolerance", "11"]).0,
-        Some(64)
+        Some(2)
     );
     assert_eq!(
         run(&["ruler", GTL, "1", "2", "3", "4", "--min", "1"]).0,
-        Some(64)
+        Some(2)
     );
-    assert_eq!(run(&["info", GTL, "--unit", "mm"]).0, Some(64));
+    assert_eq!(run(&["info", GTL, "--unit", "mm"]).0, Some(2));
     // a layer that cannot be read is a failure of the work
     assert_eq!(
         run(&["ruler", "missing.gtl", "1", "2", "3", "4"]).0,

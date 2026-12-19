@@ -170,6 +170,52 @@ fn a_scale_of_the_flashes_is_applied() {
     assert!(copper(&s, 1.9, 0.0) && !copper(&s, 2.1, 0.0));
 }
 
+const TRACK: &str = "X0Y0D02*\nX10000000Y0D01*\n";
+
+#[test]
+fn a_scale_of_the_pen_of_a_track_is_applied() {
+    let s = scene(&format!("%ADD10C,1.000*%\n%LS3.0*%\nD10*\n{TRACK}"));
+    assert!(copper(&s, 5.0, 1.4) && !copper(&s, 5.0, 1.6));
+    let s = scene(&format!("%ADD10C,1.000*%\n%LS0.5*%\nD10*\n{TRACK}"));
+    assert!(copper(&s, 5.0, 0.2) && !copper(&s, 5.0, 0.3));
+}
+
+#[test]
+fn a_turn_and_a_mirror_of_the_pen_of_a_track_are_applied() {
+    let turned = scene(&format!("%ADD11R,2.000X1.000*%\n%LR90.0*%\nD11*\n{TRACK}"));
+    assert!(copper(&turned, 5.0, 0.9) && !copper(&turned, 5.0, 1.1));
+    let plain = scene(&format!("%ADD11R,2.000X1.000*%\nD11*\n{TRACK}"));
+    assert!(copper(&plain, 5.0, 0.4) && !copper(&plain, 5.0, 0.6));
+    let mirrored = scene(&format!("%ADD11R,2.000X1.000*%\n%LMX*%\nD11*\n{TRACK}"));
+    assert!(copper(&mirrored, 5.0, 0.4) && !copper(&mirrored, 5.0, 0.6));
+    // the scale and the turn of a pen that is a rectangle together
+    let both = scene(&format!(
+        "%ADD11R,2.000X1.000*%\n%LR90.0*%\n%LS2.0*%\nD11*\n{TRACK}"
+    ));
+    assert!(copper(&both, 5.0, 1.9) && !copper(&both, 5.0, 2.1));
+}
+
+#[test]
+fn a_negative_image_is_drawn_as_what_the_box_holds_and_the_image_does_not() {
+    // two pads 10 mm apart: the negative is the box round them with the two discs taken out
+    let s = scene("%IPNEG*%\n%ADD10C,2.000*%\nD10*\nX0Y0D03*\nX10000000Y0D03*\n");
+    assert!(!copper(&s, 0.0, 0.0) && !copper(&s, 10.0, 0.0));
+    assert!(copper(&s, 5.0, 0.0) && copper(&s, 5.0, 0.9) && copper(&s, 0.9, 0.9));
+    assert!(!copper(&s, 0.0, 0.9) && !copper(&s, -2.0, 0.0));
+    let positive = scene("%IPPOS*%\n%ADD10C,2.000*%\nD10*\nX0Y0D03*\nX10000000Y0D03*\n");
+    assert!(copper(&positive, 0.0, 0.0) && !copper(&positive, 5.0, 0.0));
+}
+
+#[test]
+fn a_negative_image_with_nothing_drawn_is_left_as_it_is_and_says_so() {
+    let s = scene_with("%IPNEG*%\n", &Compose::default());
+    assert!(s.shapes.is_empty());
+    assert_eq!(
+        s.notes,
+        vec!["a negative image is drawn as positive".to_string()]
+    );
+}
+
 #[test]
 fn what_cannot_be_composed_within_the_limits_is_said() {
     let body = format!("%ADD10C,2.000*%\n{POUR}%LPC*%\nD10*\nX5000000Y5000000D03*\n");
@@ -186,10 +232,7 @@ fn what_cannot_be_composed_within_the_limits_is_said() {
     };
     let s = scene_with(&body, &off);
     assert_eq!(s.notes, vec!["clear polarity is drawn as dark".to_string()]);
-    let negative = scene_with(
-        "%IPNEG*%\n%ADD10C,1.0*%\nD10*\nX0Y0D03*\n",
-        &Compose::default(),
-    );
+    let negative = scene_with("%IPNEG*%\n%ADD10C,1.0*%\nD10*\nX0Y0D03*\n", &off);
     assert!(
         negative.notes.iter().any(|n| n.contains("negative image")),
         "{:?}",
@@ -297,4 +340,22 @@ fn a_scale_of_the_image_that_differs_between_the_axes_is_said_on_tracks() {
     // the same scale on both axes, or flashes only, are drawn as they are
     scene(&format!("%SFA2.0B2.0*%\n{head}{track}"));
     scene(&format!("%SFA2.0B1.0*%\n{head}X0Y0D03*\n"));
+}
+
+#[test]
+fn a_clear_object_inside_a_block_takes_away_what_was_drawn_outside_it() {
+    // the block holds only a clear disc; flashed over a pour it makes a hole in the pour, the pour having been drawn before and outside the block
+    let block = "%ADD10C,2.000*%\n%ABD20*%\n%LPC*%\nD10*\nX0Y0D03*\n%AB*%\n%LPD*%\n";
+    let s = scene(&format!("{block}{POUR}D20*\nX5000000Y5000000D03*\n"));
+    assert!(!copper(&s, 5.0, 5.0), "the hole of the clear object");
+    assert!(
+        copper(&s, 8.0, 8.0) && copper(&s, 2.0, 2.0),
+        "the rest of the pour"
+    );
+    // the same disc flashed twice takes away both places
+    let twice = scene(&format!(
+        "{block}{POUR}D20*\nX2500000Y5000000D03*\nX7500000Y5000000D03*\n"
+    ));
+    assert!(!copper(&twice, 2.5, 5.0) && !copper(&twice, 7.5, 5.0));
+    assert!(copper(&twice, 5.0, 5.0));
 }
