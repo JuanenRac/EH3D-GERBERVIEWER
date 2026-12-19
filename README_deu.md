@@ -17,7 +17,7 @@
 
 ---
 
-**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-gerberview`) mit 284 Tests, die auf einem Computer laufen: zeichnet Gerber-Lagen und Bohrdateien als SVG-Bild, misst Leiterbahnen und Abstände und prüft, ob die Lagen zueinander passen. Es hat ein Fenster (Build mit `--features gui`), das die Ebenen übereinander mit Zoom und Verschieben zeigt, das aber noch auf keinem Bildschirm angesehen wurde; es wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
+**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-gerberview`) mit 259 Tests, die auf einem Computer laufen: zeichnet Gerber-Lagen und Bohrdateien als SVG-Bild, misst Leiterbahnen und Abstände und prüft, ob die Lagen zueinander passen. Es hat ein Fenster (Build mit `--features gui`), das die Ebenen übereinander mit Zoom und Verschieben zeigt, das aber noch auf keinem Bildschirm angesehen wurde; es wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.5` |
 | Reifegrad | Funktionsfähig |
-| Tests | 284 |
+| Tests | 259 |
 | Technologie-Stack | Rust |
 | Auf echter Hardware | Nicht erprobt: nichts davon lief an einer Maschine |
 
@@ -46,7 +46,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 |---|---|---|
 | Kern | 🟡 | zeichnet Gerber-Lagen und Bohrdateien als SVG-Bild, misst Leiterbahnen und Abstände und prüft, ob die Lagen zueinander passen; am Computer mit normalen und beschädigten Eingaben getestet, nicht mit einer Sammlung echter Dateien. |
 | Kommandozeile | 🟡 | `eh3d-gerberview` führt dieselben Funktionen wie die Bibliothek aus und gibt das Ergebnis aus; jeder Fehler kommt als Meldung mit einem Exit-Code ungleich null zurück. |
-| Tests | 🟡 | 284 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. |
+| Tests | 🟡 | 259 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. |
 | Sicherheit | 🟡 | Reines sicheres Rust (`forbid(unsafe_code)`): nichts gerät bei den übergebenen Dateien in Panik und ein schlechter Wert ist ein Fehler mit Begründung; keine unabhängige Prüfung. |
 | Fenster | 🟠 | Geschrieben (egui, `--features gui`): mehrere Ebenen und Bohrdateien hinzufügen oder hineinziehen, jede ein- oder ausblenden, Zoom und Verschieben, messen, die Ausrichtung prüfen, das Bild als SVG exportieren; die Logik ist getestet, aber noch nicht gebaut oder auf einem Bildschirm angesehen. |
 | Echte Hardware | 🔴 | Nicht erprobt: nichts davon wurde an einer Maschine ausgeführt. |
@@ -104,7 +104,6 @@ Der Exitcode folgt der Konvention der Suite: 0, wenn der Lauf gut ging, 1, wenn 
 EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 ein Teil der Logik
-│   ├── browse.rs                                die Dateiliste des Fensters zum Öffnen einer Datei
 │   ├── cli_args.rs                              die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug
 │   ├── draw.rs                                  was das Fenster zeichnet: die Formen und die Dreiecke der Flächen
 │   ├── eh3dfile.rs                              das .eh3d-Projekt: Auftrag hinein, Bild in den eigenen Zweig, Veraltetes wird gemeldet
@@ -118,9 +117,7 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 das Lineal: Einrasten an Eckpunkten und Pad-Mitten, Abstand und Winkel
 │   ├── scene.rs                                 ein Teil der Logik
 │   ├── settings.rs                              die Einstellungen aus der Konfigurationsdatei, jeweils mit Wertebereich
-│   ├── shot.rs                                  der Bildmodus des Fensters (--shot): seine Argumente, ohne Bildschirm gelesen und geprüft
 │   ├── svg.rs                                   ein Teil der Logik
-│   ├── viewport.rs                              Zoom und Verschiebung des Bildes, in einfachen Zahlen
 │   ├── window.rs                                der Zustand des Fensters ohne Bildschirm: Ebenen, Parameter, Messungen, Prüfungen, Export und Status
 │   ├── repeat.rs                                die Kopien eines Step and Repeat, vor den Formen ausgeschrieben
 │   └── compose.rs                               eine Lage der Reihe nach zusammengesetzt: Clear, Blöcke, Löcher und Makros
@@ -180,7 +177,7 @@ Um ein Bild des Fensters aufzunehmen, ohne es von Hand zu öffnen, starten Sie e
 
 ## 🧪 Tests
 
-Die Suite hat 284 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
+Die Suite hat 259 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
 
 ## 🏗️ Build und Veröffentlichung
 
@@ -203,7 +200,6 @@ Jede Version enthält das Programm mit seinem Fenster für Windows (64 und 32 Bi
 EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 ein Teil der Logik
-│   ├── browse.rs                                die Dateiliste des Fensters zum Öffnen einer Datei
 │   ├── cli_args.rs                              die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug
 │   ├── draw.rs                                  was das Fenster zeichnet: die Formen und die Dreiecke der Flächen
 │   ├── eh3dfile.rs                              das .eh3d-Projekt: Auftrag hinein, Bild in den eigenen Zweig, Veraltetes wird gemeldet
@@ -217,9 +213,7 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 das Lineal: Einrasten an Eckpunkten und Pad-Mitten, Abstand und Winkel
 │   ├── scene.rs                                 ein Teil der Logik
 │   ├── settings.rs                              die Einstellungen aus der Konfigurationsdatei, jeweils mit Wertebereich
-│   ├── shot.rs                                  der Bildmodus des Fensters (--shot): seine Argumente, ohne Bildschirm gelesen und geprüft
 │   ├── svg.rs                                   ein Teil der Logik
-│   ├── viewport.rs                              Zoom und Verschiebung des Bildes, in einfachen Zahlen
 │   ├── window.rs                                der Zustand des Fensters ohne Bildschirm: Ebenen, Parameter, Messungen, Prüfungen, Export und Status
 │   ├── repeat.rs                                die Kopien eines Step and Repeat, vor den Formen ausgeschrieben
 │   └── compose.rs                               eine Lage der Reihe nach zusammengesetzt: Clear, Blöcke, Löcher und Makros

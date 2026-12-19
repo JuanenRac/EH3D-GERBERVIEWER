@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The lints are the same block in every Rust repository of the suite:** `[workspace.lints.rust]` refuses unsafe code and `[workspace.lints.clippy]` denies the default groups plus `dbg_macro`, `todo` and `unimplemented`; every package takes the block with `[lints] workspace = true`.
+
+- **The zoom and pan, the list of files and the command line of the window come from the shared kit:** `browse`, `shot` and `viewport` are `eh3d-gui-kit` of EH3D-COMMON and the languages of the window are `eh3d_i18n::Lang`; the copies are removed and their 25 tests run in the kit. Nothing changes for the person who uses the program.
+
 ## [0.1.5] - A negative image is drawn inverted, the transforms of the apertures apply to the pen of a track and a measure marks what it names
 
 - **The exit codes follow the one convention of the suite (changes exit codes):** a check that is not passed (`check` with a finding or with a part that could not be looked at, `gap --min` below the minimum, a project whose picture is out of date) now ends with 1, it was 2; a wrong use (an unknown command, option or setting, a value that is not a number or something a command needs that is missing) now ends with 2, it was 64; a failure of the work stays 1. A script that tests for 2 or 64 must be changed. The help, the README files in the eight languages, the requirements and the tests say and check the new codes. Checked with the tests of the command line only.

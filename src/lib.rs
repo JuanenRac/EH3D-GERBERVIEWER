@@ -8,8 +8,9 @@
 #![forbid(unsafe_code)]
 //! Turns Gerber layers and Excellon drill files into shapes in millimetres, draws them as an SVG picture, measures them and checks that the layers line up.
 
+// the zoom and pan of a drawing, the list of files and the command line of the window and its picture mode: one copy in EH3D-COMMON
+pub use eh3d_gui_kit::{browse, shot, viewport};
 pub mod align;
-pub mod browse;
 pub mod compose;
 pub mod draw;
 pub mod eh3dfile;
@@ -23,9 +24,7 @@ pub mod repeat;
 pub mod ruler;
 pub mod scene;
 pub mod settings;
-pub mod shot;
 pub mod svg;
-pub mod viewport;
 pub mod window;
 
 /// Whether a warning of a reader means that the shapes may not be the whole board or may have another size: the file has no end command (it may be cut), declares no units

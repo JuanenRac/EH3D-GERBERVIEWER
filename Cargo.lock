@@ -793,6 +793,8 @@ dependencies = [
  "eframe",
  "eh3d-corpus-private",
  "eh3d-geometry",
+ "eh3d-gui-kit",
+ "eh3d-i18n",
  "eh3d-parser-common",
  "eh3d-parser-excellon",
  "eh3d-parser-gerber",
@@ -802,6 +804,17 @@ dependencies = [
  "tempfile",
  "winresource",
 ]
+
+[[package]]
+name = "eh3d-gui-kit"
+version = "0.0.1"
+dependencies = [
+ "eh3d-i18n",
+]
+
+[[package]]
+name = "eh3d-i18n"
+version = "0.0.1"
 
 [[package]]
 name = "eh3d-parser-common"

@@ -17,7 +17,7 @@
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 284 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
+**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 259 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Versão | `0.1.5` |
 | Maturidade | Funcional |
-| Testes | 284 |
+| Testes | 259 |
 | Tecnologias | Rust |
 | Em hardware real | Não experimentado: nada disto correu numa máquina |
 
@@ -46,7 +46,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 |---|---|---|
 | Núcleo | 🟡 | desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham; testado num computador com entradas normais e danificadas, não com uma coleção de ficheiros reais. |
 | Linha de comandos | 🟡 | `eh3d-gerberview` executa as mesmas funções da biblioteca e imprime o resultado; cada erro volta como mensagem e código de saída diferente de zero. |
-| Testes | 🟡 | 284 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
+| Testes | 🟡 | 259 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
 | Segurança | 🟡 | Rust seguro e simples (`forbid(unsafe_code)`): nada entra em pânico com os ficheiros recebidos e um valor mau é um erro com o seu motivo; sem revisão independente. |
 | Janela | 🟠 | Escrita (egui, `--features gui`): adicionar ou largar várias camadas e ficheiros de furação, mostrar ou ocultar cada uma, zoom e deslocamento, medir, verificar o alinhamento, exportar a imagem em SVG; a sua lógica está testada, mas ainda não foi compilada nem vista num ecrã. |
 | Hardware real | 🔴 | Não experimentado: nada disto foi executado numa máquina. |
@@ -104,7 +104,6 @@ O código de saída segue a convenção da suite: 0 se a execução correu bem, 
 EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 uma parte da lógica
-│   ├── browse.rs                                a lista de ficheiros da janela que abre um ficheiro
 │   ├── cli_args.rs                              os argumentos da linha de comandos, o mesmo ficheiro em cada utilitário pequeno
 │   ├── draw.rs                                  o que a janela desenha: as formas e os triângulos das regiões
 │   ├── eh3dfile.rs                              o projeto .eh3d: entra o trabalho, a imagem fica no seu ramo e avisa se fica desatualizada
@@ -118,9 +117,7 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 a régua: ajuste a vértices e centros de pad, distância e ângulo
 │   ├── scene.rs                                 uma parte da lógica
 │   ├── settings.rs                              as definições do ficheiro de configuração, cada uma com o seu intervalo
-│   ├── shot.rs                                  o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã
 │   ├── svg.rs                                   uma parte da lógica
-│   ├── viewport.rs                              zoom e deslocamento da imagem, em números simples
 │   ├── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
 │   ├── repeat.rs                                as cópias de uma repetição, escritas antes de criar as formas
 │   └── compose.rs                               uma camada composta por ordem: polaridade clara, blocos, furos e macros
@@ -180,7 +177,7 @@ Para tirar uma captura da janela sem a abrir à mão, execute-o com `--shot FICH
 
 ## 🧪 Testes
 
-O conjunto tem 284 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
+O conjunto tem 259 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilação e publicação
 
@@ -203,7 +200,6 @@ Cada versão traz o programa com a sua janela para Windows (64 e 32 bits), Linux
 EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 uma parte da lógica
-│   ├── browse.rs                                a lista de ficheiros da janela que abre um ficheiro
 │   ├── cli_args.rs                              os argumentos da linha de comandos, o mesmo ficheiro em cada utilitário pequeno
 │   ├── draw.rs                                  o que a janela desenha: as formas e os triângulos das regiões
 │   ├── eh3dfile.rs                              o projeto .eh3d: entra o trabalho, a imagem fica no seu ramo e avisa se fica desatualizada
@@ -217,9 +213,7 @@ EH3D-GERBERVIEWER/
 │   ├── ruler.rs                                 a régua: ajuste a vértices e centros de pad, distância e ângulo
 │   ├── scene.rs                                 uma parte da lógica
 │   ├── settings.rs                              as definições do ficheiro de configuração, cada uma com o seu intervalo
-│   ├── shot.rs                                  o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã
 │   ├── svg.rs                                   uma parte da lógica
-│   ├── viewport.rs                              zoom e deslocamento da imagem, em números simples
 │   ├── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
 │   ├── repeat.rs                                as cópias de uma repetição, escritas antes de criar as formas
 │   └── compose.rs                               uma camada composta por ordem: polaridade clara, blocos, furos e macros
