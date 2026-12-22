@@ -375,14 +375,14 @@
         {
           "name": "reqs.rs",
           "desc": {
-            "en": "tests of the register of requirements: each names a test that exists and a state that agrees",
-            "es": "pruebas del registro de requisitos: cada uno nombra una prueba que existe y un estado coherente",
-            "de": "Tests des Anforderungsregisters: jede nennt einen vorhandenen Test und einen passenden Stand",
-            "fr": "tests du registre des exigences : chacune nomme un test existant et un état cohérent",
-            "it": "test del registro dei requisiti: ognuno nomina un test esistente e uno stato coerente",
-            "ja": "要件一覧のテスト：各要件は実在するテストと整合する状態を示す",
-            "zh": "需求登记表的测试：每项都指明存在的测试和一致的状态",
-            "pt": "testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente"
+            "en": "tests of the register of requirements",
+            "es": "pruebas del registro de requisitos",
+            "de": "Tests des Anforderungsregisters",
+            "fr": "tests du registre des exigences",
+            "it": "test del registro dei requisiti",
+            "ja": "要件レジスターのテスト",
+            "zh": "需求登记册的测试",
+            "pt": "testes do registo de requisitos"
           }
         },
         {
@@ -422,6 +422,123 @@
             "ja": "合成のテスト：切り抜き、穴、ブロック、マクロ、上限",
             "zh": "合成测试：切割、孔、块、宏和限制",
             "pt": "testes da composição: cortes, furos, blocos, macros e limites"
+          }
+        },
+        {
+          "name": "atomic.rs",
+          "desc": {
+            "en": "tests that `render` writes the picture whole and never over a layer",
+            "es": "pruebas de que `render` escribe la imagen entera y nunca sobre una capa",
+            "de": "Tests, dass `render` das Bild ganz schreibt und nie über eine Lage",
+            "fr": "tests que `render` écrit l'image entière et jamais sur une couche",
+            "it": "test che `render` scriva l'immagine intera e mai sopra uno strato",
+            "ja": "`render` が画像を完全に書き、層を上書きしないことのテスト",
+            "zh": "`render` 完整写出图片且从不覆盖图层的测试",
+            "pt": "testes de que `render` escreve a imagem inteira e nunca sobre uma camada"
+          }
+        },
+        {
+          "name": "attribute_colour.rs",
+          "desc": {
+            "en": "tests of the colour and name of a layer from its `.FileFunction`",
+            "es": "pruebas del color y el nombre de una capa según su `.FileFunction`",
+            "de": "Tests von Farbe und Name einer Lage nach ihrem `.FileFunction`",
+            "fr": "tests de la couleur et du nom d'une couche d'après son `.FileFunction`",
+            "it": "test del colore e del nome di uno strato dal suo `.FileFunction`",
+            "ja": "`.FileFunction` による層の色と名前のテスト",
+            "zh": "按 `.FileFunction` 确定图层颜色和名称的测试",
+            "pt": "testes da cor e do nome de uma camada a partir do seu `.FileFunction`"
+          }
+        },
+        {
+          "name": "behaviour.rs",
+          "desc": {
+            "en": "tests at the exact edge of each rule: zoom and pan, the list of files, the settings",
+            "es": "pruebas en el borde exacto de cada regla: zoom y desplazamiento, la lista de ficheros, los ajustes",
+            "de": "Tests an der genauen Grenze jeder Regel: Zoom und Verschieben, die Dateiliste, die Einstellungen",
+            "fr": "tests au bord exact de chaque règle : zoom et déplacement, la liste des fichiers, les réglages",
+            "it": "test al limite esatto di ogni regola: zoom e spostamento, l'elenco dei file, le impostazioni",
+            "ja": "各規則の境界でのテスト：ズームとパン、ファイル一覧、設定",
+            "zh": "每条规则边界处的测试：缩放和平移、文件列表、设置",
+            "pt": "testes no limite exato de cada regra: zoom e deslocamento, a lista de ficheiros, as definições"
+          }
+        },
+        {
+          "name": "doubts.rs",
+          "desc": {
+            "en": "tests of what must not pass in silence: a file that may be cut, no units",
+            "es": "pruebas de lo que no debe pasar en silencio: un fichero quizá cortado, sin unidades",
+            "de": "Tests dessen, was nicht still durchgehen darf: eine womöglich abgeschnittene Datei, keine Einheiten",
+            "fr": "tests de ce qui ne doit pas passer en silence : un fichier peut-être coupé, sans unités",
+            "it": "test di ciò che non deve passare in silenzio: un file forse troncato, senza unità",
+            "ja": "黙って通してはいけないもののテスト：途切れたかもしれないファイル、単位なし",
+            "zh": "不得悄悄放过的情况的测试：可能被截断的文件、没有单位",
+            "pt": "testes do que não pode passar em silêncio: um ficheiro talvez cortado, sem unidades"
+          }
+        },
+        {
+          "name": "exact.rs",
+          "desc": {
+            "en": "tests that `render` and `check` say what is not drawn exactly and `--exact` refuses",
+            "es": "pruebas de que `render` y `check` dicen lo que no se dibuja exacto y `--exact` lo rechaza",
+            "de": "Tests, dass `render` und `check` melden, was nicht exakt gezeichnet ist, und `--exact` es ablehnt",
+            "fr": "tests que `render` et `check` disent ce qui n'est pas dessiné exactement et que `--exact` refuse",
+            "it": "test che `render` e `check` dicano ciò che non è disegnato esattamente e che `--exact` rifiuti",
+            "ja": "`render` と `check` が正確に描けないものを報告し、`--exact` が拒否することのテスト",
+            "zh": "`render` 和 `check` 报告未精确绘制的内容、`--exact` 拒绝继续的测试",
+            "pt": "testes de que `render` e `check` dizem o que não é desenhado exatamente e `--exact` recusa"
+          }
+        },
+        {
+          "name": "exit_codes.rs",
+          "desc": {
+            "en": "tests of the exit codes of the suite: 0, 1 and 2",
+            "es": "pruebas de los códigos de salida de la suite: 0, 1 y 2",
+            "de": "Tests der Exit-Codes der Suite: 0, 1 und 2",
+            "fr": "tests des codes de sortie de la suite : 0, 1 et 2",
+            "it": "test dei codici di uscita della suite: 0, 1 e 2",
+            "ja": "スイート共通の終了コードのテスト：0、1、2",
+            "zh": "套件统一退出码的测试：0、1 和 2",
+            "pt": "testes dos códigos de saída da suite: 0, 1 e 2"
+          }
+        },
+        {
+          "name": "more.rs",
+          "desc": {
+            "en": "more tests: the limits of the measures and the holes outside the copper",
+            "es": "más pruebas: los límites de las medidas y los taladros fuera del cobre",
+            "de": "weitere Tests: die Grenzen der Messungen und die Bohrungen außerhalb des Kupfers",
+            "fr": "autres tests : les limites des mesures et les trous hors du cuivre",
+            "it": "altri test: i limiti delle misure e i fori fuori dal rame",
+            "ja": "追加のテスト：測定の限界と銅箔の外にある穴",
+            "zh": "更多测试：测量的限制和铜箔之外的孔",
+            "pt": "mais testes: os limites das medidas e os furos fora do cobre"
+          }
+        },
+        {
+          "name": "private_corpus.rs",
+          "desc": {
+            "en": "tests of the readers against a private collection of sample files",
+            "es": "pruebas de los lectores con una colección privada de ficheros de muestra",
+            "de": "Tests der Leser mit einer privaten Sammlung von Beispieldateien",
+            "fr": "tests des lecteurs sur une collection privée de fichiers d'exemple",
+            "it": "test dei lettori su una raccolta privata di file di esempio",
+            "ja": "非公開のサンプルファイル集に対するリーダーのテスト",
+            "zh": "针对私有样本文件集的读取器测试",
+            "pt": "testes dos leitores sobre uma coleção privada de ficheiros de amostra"
+          }
+        },
+        {
+          "name": "readme.rs",
+          "desc": {
+            "en": "tests that run what the README promises, line by line, on the files of examples/",
+            "es": "pruebas que ejecutan lo que promete el README, línea a línea, con los ficheros de examples/",
+            "de": "Tests, die ausführen, was das README verspricht, Zeile für Zeile, mit den Dateien aus examples/",
+            "fr": "tests qui exécutent ce que promet le README, ligne par ligne, sur les fichiers de examples/",
+            "it": "test che eseguono ciò che promette il README, riga per riga, sui file di examples/",
+            "ja": "README が約束する内容を examples/ のファイルで一行ずつ実行するテスト",
+            "zh": "在 examples/ 的文件上逐行运行 README 所承诺内容的测试",
+            "pt": "testes que executam o que o README promete, linha a linha, nos ficheiros de examples/"
           }
         }
       ]
@@ -553,6 +670,19 @@
             "ja": "構成図のデータ",
             "zh": "结构图数据",
             "pt": "dados da imagem de Estrutura"
+          }
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES",
+          "desc": {
+            "en": "the third-party notices: the crates the program is built with and their licences",
+            "es": "los avisos de terceros: las bibliotecas con las que se compila el programa y sus licencias",
+            "de": "die Hinweise zu Drittanbietern: die Crates, mit denen das Programm gebaut wird, und ihre Lizenzen",
+            "fr": "les mentions des tiers : les crates avec lesquelles le programme est construit et leurs licences",
+            "it": "gli avvisi di terze parti: i crate con cui è costruito il programma e le loro licenze",
+            "ja": "サードパーティの通知：プログラムのビルドに使うクレートとそのライセンス",
+            "zh": "第三方声明：构建程序所用的 crate 及其许可证",
+            "pt": "os avisos de terceiros: os crates com que o programa é compilado e as suas licenças"
           }
         }
       ]

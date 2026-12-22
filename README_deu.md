@@ -96,7 +96,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
 
 **Was nicht abgesichert ist:** Ein fehlerfrei erzeugtes Ergebnis ist kein geprüftes Ergebnis. Nichts hier kennt die Grenzen einer Maschine, und das Programm hatte keine unabhängige Prüfung. Eine Schwachstelle bitte privat melden (siehe [SECURITY.md](SECURITY.md)).
 
-**Das Projekt der Suite.** Eine `.eh3d`-Datei hat einen Zweig je Programm. `project info DATEI.eh3d` zeigt den Auftrag (die Ebenen des Zweigs `manufacturing/`, ein `.eh3dproj`-Paket) und das im Projekt gespeicherte Bild, und `project render DATEI.eh3d` zeichnet die Ebenen des Auftrags und speichert das Bild im Zweig `gerberviewer/`, mit einer Kopie der verwendeten Ebenen und dem Inhalt des Zweigs, aus dem sie stammen. Kein anderer Zweig ändert sich. Ändert sich der Auftrag danach, meldet `project info`, dass das Bild veraltet ist, und endet mit 2.
+**Das Projekt der Suite.** Eine `.eh3d`-Datei hat einen Zweig je Programm. `project info DATEI.eh3d` zeigt den Auftrag (die Ebenen des Zweigs `manufacturing/`, ein `.eh3dproj`-Paket) und das im Projekt gespeicherte Bild, und `project render DATEI.eh3d` zeichnet die Ebenen des Auftrags und speichert das Bild im Zweig `gerberviewer/`, mit einer Kopie der verwendeten Ebenen und dem Inhalt des Zweigs, aus dem sie stammen. Kein anderer Zweig ändert sich. Ändert sich der Auftrag danach, meldet `project info`, dass das Bild veraltet ist, und endet mit 1.
 
 Im Fenster hat jede Ebene ihre eigene Deckkraft und ihren Platz im Stapel, vor einer verdeckten oder fast unsichtbaren Ebene wird gewarnt, das Lineal nimmt zwei Klicks auf der gewählten Ebene und misst vom getroffenen Pad oder Eckpunkt (mm, Zoll oder mil), eine hineingezogene `.cfg`-Datei liefert die Einstellungen, und eine hineingezogene `.eh3d`-Datei öffnet die Ebenen ihres Auftrags, damit das Bild ins Projekt gespeichert werden kann.
 
@@ -107,60 +107,17 @@ Die Bibliothek ist `eh3d_gerberviewer` (`use eh3d_gerberviewer::...`); die Komma
 Der Exitcode folgt der Konvention der Suite: 0, wenn der Lauf gut ging, 1, wenn eine Prüfung nicht bestanden wurde oder die Arbeit scheiterte (zum Beispiel eine Datei, die nicht gelesen werden kann), und 2, wenn die Befehlszeile falsch benutzt wurde (ein unbekannter Befehl oder eine unbekannte Option oder etwas, das ein Befehl braucht und fehlt). `gap --min` endet mit 1, wenn der Abstand unter dem Minimum liegt: Die Prüfung lief und wurde nicht bestanden. `check` endet mit 1, wenn die Prüfung nicht bestanden ist, und auch dann, wenn sie nichts findet, aber einen Teil der Dateien nicht prüfen konnte (eine nicht exakt gezeichnete oder möglicherweise abgeschnittene Ebene, Bohrdateien ohne Kupferebene für die Bohrungen, nichts zu vergleichen): Dieses Ergebnis ist nicht schlüssig, nicht bestanden. `inconclusive_exit_zero = yes` in der Datei von `--config` beendet einen nicht schlüssigen Lauf mit 0, und die Ausgabe sagt es weiterhin.
 
 ```text
-EH3D-GERBERVIEWER/
-├── src/
-│   ├── align.rs                                 ein Teil der Logik
-│   ├── cli_args.rs                              die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug
-│   ├── draw.rs                                  was das Fenster zeichnet: die Formen und die Dreiecke der Flächen
-│   ├── eh3dfile.rs                              das .eh3d-Projekt: Auftrag hinein, Bild in den eigenen Zweig, Veraltetes wird gemeldet
-│   ├── gap.rs                                   der genaue Abstand zwischen zwei Objekten jeder Art und zwischen zwei Lagen
-│   ├── gui.rs                                   das Fenster (egui, mit dem Feature gui): zeichnet den Zustand und gibt weiter, was die Person tut
-│   ├── lang.rs                                  die Wörter des Fensters in den acht Sprachen
-│   ├── layers.rs                                der Lagenstapel: Deckkraft, Reihenfolge, Warnungen und ein Software-Bild
-│   ├── lib.rs                                   die Bibliothek: was jeder Befehl nutzt
-│   ├── main.rs                                  die Kommandozeile
-│   ├── measure.rs                               ein Teil der Logik
-│   ├── ruler.rs                                 das Lineal: Einrasten an Eckpunkten und Pad-Mitten, Abstand und Winkel
-│   ├── scene.rs                                 ein Teil der Logik
-│   ├── settings.rs                              die Einstellungen aus der Konfigurationsdatei, jeweils mit Wertebereich
-│   ├── svg.rs                                   ein Teil der Logik
-│   ├── window.rs                                der Zustand des Fensters ohne Bildschirm: Ebenen, Parameter, Messungen, Prüfungen, Export und Status
-│   ├── repeat.rs                                die Kopien eines Step and Repeat, vor den Formen ausgeschrieben
-│   └── compose.rs                               eine Lage der Reihe nach zusammengesetzt: Clear, Blöcke, Löcher und Makros
-├── tests/
-│   ├── fuzz.rs                                  Tests mit festem Startwert: beschädigte Dateien, Abschnitte und seltsame Zahlen
-│   ├── golden.rs                                Tests der Ausgabe der Befehle für die Beispieldateien, von Hand berechnet
-│   ├── viewer.rs                                Tests von Bibliothek und Kommandozeile
-│   ├── window_cli.rs                            Tests, dass ein Build ohne das Feature gui eine reine Kommandozeile bleibt
-│   ├── gap.rs                                   Tests des Abstands: Formeln, Berührung, Reihenfolge und der Befehl
-│   ├── layers.rs                                Tests des Stapels: Deckkraft als Ganzes, Reihenfolge, Grenzen, Warnungen
-│   ├── ruler.rs                                 Tests des Lineals: Einrasten, Toleranz, Einheiten, Winkel und der Befehl
-│   ├── settings.rs                              Tests der Konfigurationsdatei: Bereiche, Zeilen, Grenzen, beschädigte Kopien
-│   ├── reqs.rs                                  Tests des Anforderungsregisters: jede nennt einen vorhandenen Test und einen passenden Stand
-│   ├── project.rs                               Tests des Projekts: Zweige, Veraltetes, Befehlszeile und Fenster
-│   ├── step_repeat.rs                           Tests des Step and Repeat: Kopien, Grenze und Hinweise
-│   └── compose.rs                               Tests des Zusammensetzens: Schnitte, Löcher, Blöcke, Makros und Grenzen
-├── examples/
-│   ├── sample.gtl                               ein Beispiel zum Ausprobieren
-│   ├── sample.ncd                               ein Beispiel zum Ausprobieren
-│   └── gerberview.cfg                           die Einstellungen mit ihren Standardwerten zum Kopieren und Ändern
-├── docs/
-│   ├── architecture.json                        Daten des Architektur-Bildes
-│   ├── NOT_YET.md                               gute Ideen außerhalb dieser Version, mit Grund und Zeitpunkt
-│   ├── REQUIREMENTS.md                          das Register der Anforderungen: Stand, Nachweis und Test jeder einzelnen
-│   ├── SCOPE.md                                 wofür es da ist, was es nicht tut und was es nie entscheidet
-│   ├── STATUS.md                                was es gibt, was fehlt und was offen ist
-│   └── structure.json                           Daten des Struktur-Bildes
-├── tools/                                       CI-Prüfung, README-Prüfung und die Bildwerkzeuge
-├── images/                                      Banner und die Bilder von Architektur und Repository-Struktur
-├── .github/                                     CI- und Release-Workflows, Vorlagen für Issues und Pull Requests
-├── eh3d.project.json                            Manifest: Version, Rolle, Reifegrad und Build-Befehl
-├── Cargo.toml Cargo.lock                        der Workspace und seine festgelegten Abhängigkeiten
-├── rust-toolchain.toml                          die festgelegte Rust-Toolchain
-├── CHANGELOG.md                                 was sich in jeder Version geändert hat
-├── AGENTS.md                                    die Regeln für alle, die das Repository ändern
-├── SECURITY.md SUPPORT.md                       Schwachstellen melden und Fragen stellen
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   Mitwirken, Verhaltenskodex und Lizenz
+eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]
+eh3d-gerberview info LAYER...
+eh3d-gerberview measure LAYER
+eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
+eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
+eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview project info FILE.eh3d
+eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
+eh3d-gerberview [gui] [LAYER...]
+eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+every command also takes [--max-bytes N] [--arc-tolerance MM]
 ```
 
 ## ⚙️ Konfiguration
@@ -232,10 +189,19 @@ EH3D-GERBERVIEWER/
 │   ├── layers.rs                                Tests des Stapels: Deckkraft als Ganzes, Reihenfolge, Grenzen, Warnungen
 │   ├── ruler.rs                                 Tests des Lineals: Einrasten, Toleranz, Einheiten, Winkel und der Befehl
 │   ├── settings.rs                              Tests der Konfigurationsdatei: Bereiche, Zeilen, Grenzen, beschädigte Kopien
-│   ├── reqs.rs                                  Tests des Anforderungsregisters: jede nennt einen vorhandenen Test und einen passenden Stand
+│   ├── reqs.rs                                  Tests des Anforderungsregisters
 │   ├── project.rs                               Tests des Projekts: Zweige, Veraltetes, Befehlszeile und Fenster
 │   ├── step_repeat.rs                           Tests des Step and Repeat: Kopien, Grenze und Hinweise
-│   └── compose.rs                               Tests des Zusammensetzens: Schnitte, Löcher, Blöcke, Makros und Grenzen
+│   ├── compose.rs                               Tests des Zusammensetzens: Schnitte, Löcher, Blöcke, Makros und Grenzen
+│   ├── atomic.rs                                Tests, dass `render` das Bild ganz schreibt und nie über eine Lage
+│   ├── attribute_colour.rs                      Tests von Farbe und Name einer Lage nach ihrem `.FileFunction`
+│   ├── behaviour.rs                             Tests an der genauen Grenze jeder Regel: Zoom und Verschieben, die Dateiliste, die Einstellungen
+│   ├── doubts.rs                                Tests dessen, was nicht still durchgehen darf: eine womöglich abgeschnittene Datei, keine Einheiten
+│   ├── exact.rs                                 Tests, dass `render` und `check` melden, was nicht exakt gezeichnet ist, und `--exact` es ablehnt
+│   ├── exit_codes.rs                            Tests der Exit-Codes der Suite: 0, 1 und 2
+│   ├── more.rs                                  weitere Tests: die Grenzen der Messungen und die Bohrungen außerhalb des Kupfers
+│   ├── private_corpus.rs                        Tests der Leser mit einer privaten Sammlung von Beispieldateien
+│   └── readme.rs                                Tests, die ausführen, was das README verspricht, Zeile für Zeile, mit den Dateien aus examples/
 ├── examples/
 │   ├── sample.gtl                               ein Beispiel zum Ausprobieren
 │   ├── sample.ncd                               ein Beispiel zum Ausprobieren
@@ -246,7 +212,8 @@ EH3D-GERBERVIEWER/
 │   ├── REQUIREMENTS.md                          das Register der Anforderungen: Stand, Nachweis und Test jeder einzelnen
 │   ├── SCOPE.md                                 wofür es da ist, was es nicht tut und was es nie entscheidet
 │   ├── STATUS.md                                was es gibt, was fehlt und was offen ist
-│   └── structure.json                           Daten des Struktur-Bildes
+│   ├── structure.json                           Daten des Struktur-Bildes
+│   └── THIRD_PARTY_NOTICES                      die Hinweise zu Drittanbietern: die Crates, mit denen das Programm gebaut wird, und ihre Lizenzen
 ├── tools/                                       CI-Prüfung, README-Prüfung und die Bildwerkzeuge
 ├── images/                                      Banner und die Bilder von Architektur und Repository-Struktur
 ├── .github/                                     CI- und Release-Workflows, Vorlagen für Issues und Pull Requests
@@ -297,6 +264,7 @@ README und Texte gibt es auf Englisch, Spanisch, Französisch, Italienisch, Deut
 * [Noch nicht](docs/NOT_YET.md): gute Ideen, die in dieser Version fehlen.
 * [Regeln für Änderungen am Repository](AGENTS.md): die Regeln für alle, die das Repository ändern.
 * [Architektur- und Strukturdaten](docs/architecture.json): die Daten, aus denen die beiden Bilder gezeichnet werden.
+* [Hinweise zu Drittanbietern](docs/THIRD_PARTY_NOTICES): die Crates, mit denen das Programm gebaut wird, ihre Lizenzen und Urheberrechtshinweise.
 
 ## 🤝 Mitwirken und Community
 

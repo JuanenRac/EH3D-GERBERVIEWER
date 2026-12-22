@@ -12,6 +12,14 @@ All notable changes to this project are documented here.
 
 - **The zoom and pan, the list of files and the command line of the window come from the shared kit:** `browse`, `shot` and `viewport` are `eh3d-gui-kit` of EH3D-COMMON and the languages of the window are `eh3d_i18n::Lang`; the copies are removed and their 25 tests run in the kit. Nothing changes for the person who uses the program.
 
+- The Interfaces section of the README files lists the commands of the command line, as the help prints them; it held a second copy of the file tree.
+
+- The README files say that `project info` ends with 1, not 2, when the picture is out of date (the Japanese text already said so).
+
+- The Repository Structure (text tree and picture) lists the third-party notices and every test file, and the README files link the third-party notices.
+
+- The status page names the tag of EH3D-COMMON that the workflows take.
+
 ## [0.1.5] - A negative image is drawn inverted, the transforms of the apertures apply to the pen of a track and a measure marks what it names
 
 - **The exit codes follow the one convention of the suite (changes exit codes):** a check that is not passed (`check` with a finding or with a part that could not be looked at, `gap --min` below the minimum, a project whose picture is out of date) now ends with 1, it was 2; a wrong use (an unknown command, option or setting, a value that is not a number or something a command needs that is missing) now ends with 2, it was 64; a failure of the work stays 1. A script that tests for 2 or 64 must be changed. The help, the README files in the eight languages, the requirements and the tests say and check the new codes. Checked with the tests of the command line only.

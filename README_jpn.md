@@ -107,60 +107,17 @@ EH3D-GERBERVIEWER は EH3D Fabrication Suite のプログラムの一つです�
 終了コードはスイートの規約に従います。実行が成功した場合は 0、検査に合格しなかった場合、または作業が失敗した場合（たとえば読めないファイル）は 1、コマンドラインの使い方が誤っている場合（未知のコマンドやオプション、コマンドに必要なものが足りない場合）は 2 です。`gap --min` は間隔が最小値を下回ると 1 で終了します：検査は実行されましたが、合格しませんでした。 `check` は合格しない場合に 1 で終了します。何も見つからなくてもファイルの一部を確認できなかった場合（正確に描画されない、または途中で切れている可能性のあるレイヤー、穴と照らし合わせる銅レイヤーのないドリルファイル、比較する対象がない場合）も同様です。これは判定できない結果であり、合格ではありません。`--config` のファイルに `inconclusive_exit_zero = yes` を指定すると判定できない実行は 0 で終了しますが、出力にはその旨が表示されます。
 
 ```text
-EH3D-GERBERVIEWER/
-├── src/
-│   ├── align.rs                                 ロジックの一部
-│   ├── cli_args.rs                              コマンドライン引数：小さなツールすべてで同じファイル
-│   ├── draw.rs                                  ウィンドウが描くもの：図形と領域の三角形
-│   ├── eh3dfile.rs                              .eh3d プロジェクト：ジョブを読み、画像は自分のブランチに保存し、古さを知らせる
-│   ├── gap.rs                                   あらゆる種類の2つの物体間、および2つのレイヤー間の正確な間隔
-│   ├── gui.rs                                   ウィンドウ（egui、gui 機能）：状態を描き、操作を伝える
-│   ├── lang.rs                                  ウィンドウの文言（8言語）
-│   ├── layers.rs                                レイヤーの積み重ね：不透明度、順序、警告、ソフトウェア描画
-│   ├── lib.rs                                   ライブラリ：各コマンドが使うもの
-│   ├── main.rs                                  コマンドライン
-│   ├── measure.rs                               ロジックの一部
-│   ├── ruler.rs                                 定規：頂点とパッド中心へのスナップ、距離と角度
-│   ├── scene.rs                                 ロジックの一部
-│   ├── settings.rs                              設定ファイルの設定：それぞれに範囲あり
-│   ├── svg.rs                                   ロジックの一部
-│   ├── window.rs                                画面なしのウィンドウの状態：レイヤー、パラメーター、測定、確認、書き出し、ステータス
-│   ├── repeat.rs                                ステップ＆リピートのコピー：図形を作る前に展開
-│   └── compose.rs                               順に合成したレイヤー：クリア極性、ブロック、穴、マクロ
-├── tests/
-│   ├── fuzz.rs                                  固定シードのテスト：壊れたファイル、途中切れ、異常な数値
-│   ├── golden.rs                                サンプルファイルに対するコマンド出力を手計算で求めたテスト
-│   ├── viewer.rs                                ライブラリとコマンドラインのテスト
-│   ├── window_cli.rs                            gui 機能なしのビルドがコマンドラインのままであることのテスト
-│   ├── gap.rs                                   間隔のテスト：公式、接触、順序、コマンド
-│   ├── layers.rs                                スタックのテスト：全体の不透明度、順序、上限、警告
-│   ├── ruler.rs                                 定規のテスト：スナップ、許容値、単位、角度、コマンド
-│   ├── settings.rs                              設定ファイルのテスト：範囲、行、上限、破損コピー
-│   ├── reqs.rs                                  要件一覧のテスト：各要件は実在するテストと整合する状態を示す
-│   ├── project.rs                               プロジェクトのテスト：ブランチ、古さ、コマンドライン、ウィンドウ
-│   ├── step_repeat.rs                           ステップ＆リピートのテスト：コピー、上限、注記
-│   └── compose.rs                               合成のテスト：切り抜き、穴、ブロック、マクロ、上限
-├── examples/
-│   ├── sample.gtl                               試すためのサンプル
-│   ├── sample.ncd                               試すためのサンプル
-│   └── gerberview.cfg                           既定値つきの設定：コピーして変更できます
-├── docs/
-│   ├── architecture.json                        アーキテクチャ図のデータ
-│   ├── NOT_YET.md                               このバージョンに含めない良いアイデアとその理由、再検討の時期
-│   ├── REQUIREMENTS.md                          要件の一覧：それぞれの状態、証拠、テスト
-│   ├── SCOPE.md                                 目的、行わないこと、決して判断しないこと
-│   ├── STATUS.md                                存在するもの、足りないもの、未決のこと
-│   └── structure.json                           構成図のデータ
-├── tools/                                       CI と README のチェック、図のツール
-├── images/                                      バナーとアーキテクチャ・リポジトリ構成の図
-├── .github/                                     CI とリリースのワークフロー、Issue と PR のテンプレート
-├── eh3d.project.json                            マニフェスト：バージョン、役割、成熟度、ビルドコマンド
-├── Cargo.toml Cargo.lock                        ワークスペースと固定された依存関係
-├── rust-toolchain.toml                          固定されたRustツールチェーン
-├── CHANGELOG.md                                 各バージョンの変更点
-├── AGENTS.md                                    リポジトリを変更する人のための規則
-├── SECURITY.md SUPPORT.md                       脆弱性の報告方法と問い合わせ先
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   貢献方法、行動規範、ライセンス
+eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]
+eh3d-gerberview info LAYER...
+eh3d-gerberview measure LAYER
+eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
+eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
+eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview project info FILE.eh3d
+eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
+eh3d-gerberview [gui] [LAYER...]
+eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+every command also takes [--max-bytes N] [--arc-tolerance MM]
 ```
 
 ## ⚙️ 設定
@@ -232,10 +189,19 @@ EH3D-GERBERVIEWER/
 │   ├── layers.rs                                スタックのテスト：全体の不透明度、順序、上限、警告
 │   ├── ruler.rs                                 定規のテスト：スナップ、許容値、単位、角度、コマンド
 │   ├── settings.rs                              設定ファイルのテスト：範囲、行、上限、破損コピー
-│   ├── reqs.rs                                  要件一覧のテスト：各要件は実在するテストと整合する状態を示す
+│   ├── reqs.rs                                  要件レジスターのテスト
 │   ├── project.rs                               プロジェクトのテスト：ブランチ、古さ、コマンドライン、ウィンドウ
 │   ├── step_repeat.rs                           ステップ＆リピートのテスト：コピー、上限、注記
-│   └── compose.rs                               合成のテスト：切り抜き、穴、ブロック、マクロ、上限
+│   ├── compose.rs                               合成のテスト：切り抜き、穴、ブロック、マクロ、上限
+│   ├── atomic.rs                                `render` が画像を完全に書き、層を上書きしないことのテスト
+│   ├── attribute_colour.rs                      `.FileFunction` による層の色と名前のテスト
+│   ├── behaviour.rs                             各規則の境界でのテスト：ズームとパン、ファイル一覧、設定
+│   ├── doubts.rs                                黙って通してはいけないもののテスト：途切れたかもしれないファイル、単位なし
+│   ├── exact.rs                                 `render` と `check` が正確に描けないものを報告し、`--exact` が拒否することのテスト
+│   ├── exit_codes.rs                            スイート共通の終了コードのテスト：0、1、2
+│   ├── more.rs                                  追加のテスト：測定の限界と銅箔の外にある穴
+│   ├── private_corpus.rs                        非公開のサンプルファイル集に対するリーダーのテスト
+│   └── readme.rs                                README が約束する内容を examples/ のファイルで一行ずつ実行するテスト
 ├── examples/
 │   ├── sample.gtl                               試すためのサンプル
 │   ├── sample.ncd                               試すためのサンプル
@@ -246,7 +212,8 @@ EH3D-GERBERVIEWER/
 │   ├── REQUIREMENTS.md                          要件の一覧：それぞれの状態、証拠、テスト
 │   ├── SCOPE.md                                 目的、行わないこと、決して判断しないこと
 │   ├── STATUS.md                                存在するもの、足りないもの、未決のこと
-│   └── structure.json                           構成図のデータ
+│   ├── structure.json                           構成図のデータ
+│   └── THIRD_PARTY_NOTICES                      サードパーティの通知：プログラムのビルドに使うクレートとそのライセンス
 ├── tools/                                       CI と README のチェック、図のツール
 ├── images/                                      バナーとアーキテクチャ・リポジトリ構成の図
 ├── .github/                                     CI とリリースのワークフロー、Issue と PR のテンプレート
@@ -297,6 +264,7 @@ README とテキストは、英語、スペイン語、フランス語、イタ�
 * [まだ対象外](docs/NOT_YET.md)： このバージョンに含めなかった良いアイデア。
 * [リポジトリ変更の規則](AGENTS.md)： リポジトリを変更する人のための規則。
 * [アーキテクチャと構成のデータ](docs/architecture.json)：2 枚の図を描くためのデータ。
+* [サードパーティの通知](docs/THIRD_PARTY_NOTICES)：プログラムのビルドに使うクレート、そのライセンスと著作権表示。
 
 ## 🤝 コントリビュートとコミュニティ
 
