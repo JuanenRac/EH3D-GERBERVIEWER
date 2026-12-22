@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.6] - Threat model and tidier CI
+
 ### Added
 
 - **A threat model** (`docs/THREAT_MODEL.md`, linked from the README files in the eight languages and listed in the Repository Structure): what the program protects (the honesty of what it shows and measures, and the computer that opens a file somebody else made), what it does not trust, the entry points (the layer and drill files with their size limit, what cannot be drawn exactly, the amount of work a file can ask for, the settings file, the SVG, the output file and the project), the controls that stand and what stays open, among it that nothing was compared with real boards and that the temporary file of the command line has a fixed name.
