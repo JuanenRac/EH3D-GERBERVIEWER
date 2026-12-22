@@ -96,7 +96,7 @@ EH3D-GERBERVIEWER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 
 **没有防御的内容：** 无错误产生的结果不等于经过验证的结果。这里没有任何内容了解机器的极限，程序也没有经过独立审查。请私下报告漏洞（见 [SECURITY.md](SECURITY.md)）。
 
-**套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支中的图层，即一个 `.eh3dproj` 包）以及项目中保存的图片；`project render FILE.eh3d` 绘制作业图层，并把图片保存到 `gerberviewer/` 分支，同时记录所用图层的副本及其来源分支的内容。其他分支保持不变。之后作业如有改动，`project info` 会提示图片已过期，并以 2 结束。
+**套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支中的图层，即一个 `.eh3dproj` 包）以及项目中保存的图片；`project render FILE.eh3d` 绘制作业图层，并把图片保存到 `gerberviewer/` 分支，同时记录所用图层的副本及其来源分支的内容。其他分支保持不变。之后作业如有改动，`project info` 会提示图片已过期，并以 1 结束。
 
 在窗口中，每个图层有自己的不透明度和叠放顺序，被遮挡或几乎看不见的图层会给出警告；标尺在所选图层上点击两次，从捕捉到的焊盘或顶点进行测量（毫米、英寸或 mil）；拖入 `.cfg` 文件即读取设置；拖入 `.eh3d` 文件会打开其作业图层，并可把图片保存回项目。
 
@@ -107,60 +107,17 @@ EH3D-GERBERVIEWER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 退出码遵循套件的约定：运行顺利为 0，检查未通过或工作失败（例如文件无法读取）为 1，命令行用法错误（未知的命令或选项，或命令所需内容缺失）为 2。`gap --min` 在间距低于最小值时以 1 结束：检查已运行但未通过。 `check` 未通过时以 1 结束；如果什么都没发现、但文件的一部分未能检查（未能精确绘出或可能被截断的层、没有可对照铜层的钻孔文件、没有可比较的内容），同样以 1 结束：该结果无法定论，不算通过。在 `--config` 文件中写 `inconclusive_exit_zero = yes` 可让无法定论的运行以 0 结束，输出仍会说明。
 
 ```text
-EH3D-GERBERVIEWER/
-├── src/
-│   ├── align.rs                                 逻辑的一部分
-│   ├── cli_args.rs                              命令行参数：每个小工具中的同一个文件
-│   ├── draw.rs                                  窗口绘制的内容：图形和区域的三角形
-│   ├── eh3dfile.rs                              .eh3d 项目：读入作业，图片存入自己的分支，过期时提示
-│   ├── gap.rs                                   任意类型两个对象之间以及两个图层之间的精确间距
-│   ├── gui.rs                                   窗口（egui，gui 特性）：绘制状态并传递用户的操作
-│   ├── lang.rs                                  窗口的文字（八种语言）
-│   ├── layers.rs                                图层堆栈：不透明度、顺序、警告和软件渲染图像
-│   ├── lib.rs                                   库：每个命令所使用的部分
-│   ├── main.rs                                  命令行
-│   ├── measure.rs                               逻辑的一部分
-│   ├── ruler.rs                                 标尺：吸附到顶点和焊盘中心，距离和角度
-│   ├── scene.rs                                 逻辑的一部分
-│   ├── settings.rs                              配置文件中的设置，每项都有范围
-│   ├── svg.rs                                   逻辑的一部分
-│   ├── window.rs                                无需屏幕的窗口状态：层、参数、测量、检查、导出和状态
-│   ├── repeat.rs                                步进重复的副本：在生成图形之前展开
-│   └── compose.rs                               按顺序合成的图层：清除极性、块光圈、孔和宏
-├── tests/
-│   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
-│   ├── golden.rs                                示例文件上各命令输出的测试，结果为手工算出
-│   ├── viewer.rs                                库和命令行的测试
-│   ├── window_cli.rs                            测试没有 gui 特性的构建仍然只是命令行
-│   ├── gap.rs                                   间距测试：公式、接触、顺序和命令
-│   ├── layers.rs                                堆栈测试：整体不透明度、顺序、限制和警告
-│   ├── ruler.rs                                 标尺测试：吸附、容差、单位、角度和命令
-│   ├── settings.rs                              配置文件测试：范围、行号、限制和损坏的副本
-│   ├── reqs.rs                                  需求登记表的测试：每项都指明存在的测试和一致的状态
-│   ├── project.rs                               项目测试：分支、过期、命令行和窗口
-│   ├── step_repeat.rs                           步进重复测试：副本、上限和提示
-│   └── compose.rs                               合成测试：切割、孔、块、宏和限制
-├── examples/
-│   ├── sample.gtl                               试用的示例
-│   ├── sample.ncd                               试用的示例
-│   └── gerberview.cfg                           带默认值的设置，可复制后修改
-├── docs/
-│   ├── architecture.json                        架构图数据
-│   ├── NOT_YET.md                               本版本暂不包含的好想法及其原因和时机
-│   ├── REQUIREMENTS.md                          需求登记表：每项的状态、证据和测试
-│   ├── SCOPE.md                                 用途、不做什么以及永远不由它决定的事
-│   ├── STATUS.md                                已有的、缺少的和仍未决定的
-│   └── structure.json                           结构图数据
-├── tools/                                       CI 和 README 检查及绘图工具
-├── images/                                      横幅图以及架构和仓库结构图片
-├── .github/                                     CI 与发布工作流、Issue 和 PR 模板
-├── eh3d.project.json                            清单：版本、角色、成熟度和构建命令
-├── Cargo.toml Cargo.lock                        工作区及其锁定的依赖
-├── rust-toolchain.toml                          固定的 Rust 工具链
-├── CHANGELOG.md                                 每个版本的变更
-├── AGENTS.md                                    修改本仓库的人需要遵守的规则
-├── SECURITY.md SUPPORT.md                       如何报告漏洞及在哪里提问
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   参与贡献、行为准则和许可证
+eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]
+eh3d-gerberview info LAYER...
+eh3d-gerberview measure LAYER
+eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
+eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
+eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview project info FILE.eh3d
+eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
+eh3d-gerberview [gui] [LAYER...]
+eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+every command also takes [--max-bytes N] [--arc-tolerance MM]
 ```
 
 ## ⚙️ 配置
@@ -232,10 +189,19 @@ EH3D-GERBERVIEWER/
 │   ├── layers.rs                                堆栈测试：整体不透明度、顺序、限制和警告
 │   ├── ruler.rs                                 标尺测试：吸附、容差、单位、角度和命令
 │   ├── settings.rs                              配置文件测试：范围、行号、限制和损坏的副本
-│   ├── reqs.rs                                  需求登记表的测试：每项都指明存在的测试和一致的状态
+│   ├── reqs.rs                                  需求登记册的测试
 │   ├── project.rs                               项目测试：分支、过期、命令行和窗口
 │   ├── step_repeat.rs                           步进重复测试：副本、上限和提示
-│   └── compose.rs                               合成测试：切割、孔、块、宏和限制
+│   ├── compose.rs                               合成测试：切割、孔、块、宏和限制
+│   ├── atomic.rs                                `render` 完整写出图片且从不覆盖图层的测试
+│   ├── attribute_colour.rs                      按 `.FileFunction` 确定图层颜色和名称的测试
+│   ├── behaviour.rs                             每条规则边界处的测试：缩放和平移、文件列表、设置
+│   ├── doubts.rs                                不得悄悄放过的情况的测试：可能被截断的文件、没有单位
+│   ├── exact.rs                                 `render` 和 `check` 报告未精确绘制的内容、`--exact` 拒绝继续的测试
+│   ├── exit_codes.rs                            套件统一退出码的测试：0、1 和 2
+│   ├── more.rs                                  更多测试：测量的限制和铜箔之外的孔
+│   ├── private_corpus.rs                        针对私有样本文件集的读取器测试
+│   └── readme.rs                                在 examples/ 的文件上逐行运行 README 所承诺内容的测试
 ├── examples/
 │   ├── sample.gtl                               试用的示例
 │   ├── sample.ncd                               试用的示例
@@ -246,7 +212,8 @@ EH3D-GERBERVIEWER/
 │   ├── REQUIREMENTS.md                          需求登记表：每项的状态、证据和测试
 │   ├── SCOPE.md                                 用途、不做什么以及永远不由它决定的事
 │   ├── STATUS.md                                已有的、缺少的和仍未决定的
-│   └── structure.json                           结构图数据
+│   ├── structure.json                           结构图数据
+│   └── THIRD_PARTY_NOTICES                      第三方声明：构建程序所用的 crate 及其许可证
 ├── tools/                                       CI 和 README 检查及绘图工具
 ├── images/                                      横幅图以及架构和仓库结构图片
 ├── .github/                                     CI 与发布工作流、Issue 和 PR 模板
@@ -297,6 +264,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 * [暂不包含](docs/NOT_YET.md)： 本版本暂不包含的好想法。
 * [修改仓库的规则](AGENTS.md)： 修改本仓库的人需要遵守的规则。
 * [架构与结构数据](docs/architecture.json)：绘制两张图所用的数据。
+* [第三方声明](docs/THIRD_PARTY_NOTICES)：构建程序所用的 crate、它们的许可证和版权声明。
 
 ## 🤝 参与贡献与社区
 

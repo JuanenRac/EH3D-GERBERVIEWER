@@ -96,7 +96,7 @@ Como as partes deste repositório se encaixam: quem o usa, o que contém e de qu
 
 **O que não é defendido:** um resultado produzido sem erros não é um resultado verificado. Nada aqui conhece os limites de uma máquina e o programa não teve revisão independente. Comunique uma vulnerabilidade em privado (ver [SECURITY.md](SECURITY.md)).
 
-**O projeto da suite.** Um ficheiro `.eh3d` tem um ramo por programa. `project info FICHEIRO.eh3d` mostra o trabalho (as camadas do ramo `manufacturing/`, um pacote `.eh3dproj`) e a imagem guardada no projeto, e `project render FICHEIRO.eh3d` desenha as camadas do trabalho e guarda a imagem no ramo `gerberviewer/`, com uma cópia das camadas usadas e o conteúdo do ramo de onde vêm. Nenhum outro ramo muda. Se o trabalho mudar depois, `project info` avisa que a imagem está desatualizada e termina com 2.
+**O projeto da suite.** Um ficheiro `.eh3d` tem um ramo por programa. `project info FICHEIRO.eh3d` mostra o trabalho (as camadas do ramo `manufacturing/`, um pacote `.eh3dproj`) e a imagem guardada no projeto, e `project render FICHEIRO.eh3d` desenha as camadas do trabalho e guarda a imagem no ramo `gerberviewer/`, com uma cópia das camadas usadas e o conteúdo do ramo de onde vêm. Nenhum outro ramo muda. Se o trabalho mudar depois, `project info` avisa que a imagem está desatualizada e termina com 1.
 
 Na janela, cada camada tem a sua opacidade e o seu lugar na pilha, uma camada tapada ou quase invisível é avisada, a régua toma dois cliques na camada escolhida e mede a partir do pad ou vértice apanhado (mm, polegadas ou mils), um ficheiro `.cfg` largado dá as definições e um `.eh3d` largado abre as camadas do seu trabalho para guardar a imagem no projeto.
 
@@ -107,60 +107,17 @@ A biblioteca é `eh3d_gerberviewer` (`use eh3d_gerberviewer::...`); a linha de c
 O código de saída segue a convenção da suite: 0 se a execução correu bem, 1 se uma verificação não passou ou o trabalho falhou (por exemplo um ficheiro que não se consegue ler) e 2 se a linha de comandos foi mal utilizada (um comando ou uma opção desconhecidos, ou algo de que um comando precisa e que falta). `gap --min` termina com 1 quando a separação é inferior ao mínimo: a verificação foi feita e não foi superada. `check` termina com 1 quando não passa, e também quando não encontra nada mas não pôde verificar uma parte dos ficheiros (uma camada não desenhada com exatidão ou talvez cortada, ficheiros de furação sem camada de cobre para os furos, nada para comparar): o resultado é inconclusivo, não é uma aprovação. `inconclusive_exit_zero = yes` no ficheiro de `--config` termina com 0 uma execução inconclusiva, e a saída continua a dizê-lo.
 
 ```text
-EH3D-GERBERVIEWER/
-├── src/
-│   ├── align.rs                                 uma parte da lógica
-│   ├── cli_args.rs                              os argumentos da linha de comandos, o mesmo ficheiro em cada utilitário pequeno
-│   ├── draw.rs                                  o que a janela desenha: as formas e os triângulos das regiões
-│   ├── eh3dfile.rs                              o projeto .eh3d: entra o trabalho, a imagem fica no seu ramo e avisa se fica desatualizada
-│   ├── gap.rs                                   a separação exata entre dois objetos de qualquer tipo, e entre duas camadas
-│   ├── gui.rs                                   a janela (egui, com a funcionalidade gui): desenha o estado e transmite o que a pessoa faz
-│   ├── lang.rs                                  as palavras da janela nos oito idiomas
-│   ├── layers.rs                                a pilha de camadas: opacidade, ordem, avisos e uma imagem por software
-│   ├── lib.rs                                   a biblioteca: o que cada comando usa
-│   ├── main.rs                                  a linha de comandos
-│   ├── measure.rs                               uma parte da lógica
-│   ├── ruler.rs                                 a régua: ajuste a vértices e centros de pad, distância e ângulo
-│   ├── scene.rs                                 uma parte da lógica
-│   ├── settings.rs                              as definições do ficheiro de configuração, cada uma com o seu intervalo
-│   ├── svg.rs                                   uma parte da lógica
-│   ├── window.rs                                o estado da janela sem ecrã: camadas, parâmetros, medidas, verificações, exportação e estado
-│   ├── repeat.rs                                as cópias de uma repetição, escritas antes de criar as formas
-│   └── compose.rs                               uma camada composta por ordem: polaridade clara, blocos, furos e macros
-├── tests/
-│   ├── fuzz.rs                                  testes com semente fixa: ficheiros danificados, cortes e números estranhos
-│   ├── golden.rs                                testes da saída dos comandos com os ficheiros de exemplo, calculada à mão
-│   ├── viewer.rs                                testes da biblioteca e da linha de comandos
-│   ├── window_cli.rs                            testes de que uma compilação sem a funcionalidade gui continua a ser só linha de comandos
-│   ├── gap.rs                                   testes da separação: fórmulas, contacto, ordem e o comando
-│   ├── layers.rs                                testes da pilha: opacidade no todo, ordem, limites e avisos
-│   ├── ruler.rs                                 testes da régua: ajuste, tolerância, unidades, ângulo e o comando
-│   ├── settings.rs                              testes do ficheiro de configuração: intervalos, linhas, limites e cópias danificadas
-│   ├── reqs.rs                                  testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente
-│   ├── project.rs                               testes do projeto: ramos, desatualizado, linha de comandos e janela
-│   ├── step_repeat.rs                           testes da repetição: cópias, limite e notas
-│   └── compose.rs                               testes da composição: cortes, furos, blocos, macros e limites
-├── examples/
-│   ├── sample.gtl                               um exemplo para experimentar o programa
-│   ├── sample.ncd                               um exemplo para experimentar o programa
-│   └── gerberview.cfg                           as definições com os valores por omissão, para copiar e alterar
-├── docs/
-│   ├── architecture.json                        dados da imagem de Arquitetura
-│   ├── NOT_YET.md                               boas ideias fora desta versão, com o porquê e o quando
-│   ├── REQUIREMENTS.md                          o registo de requisitos: estado, evidência e teste de cada um
-│   ├── SCOPE.md                                 para que serve, o que não fará e o que nunca decide
-│   ├── STATUS.md                                o que existe, o que falta e o que continua em aberto
-│   └── structure.json                           dados da imagem de Estrutura
-├── tools/                                       verificação da CI e do README e ferramentas de imagens
-├── images/                                      banner e as imagens de Arquitetura e Estrutura do repositório
-├── .github/                                     fluxos de CI e de publicação, modelos de issues e pull requests
-├── eh3d.project.json                            manifesto: versão, papel, maturidade e comando de compilação
-├── Cargo.toml Cargo.lock                        o workspace e as suas dependências fixadas
-├── rust-toolchain.toml                          a toolchain de Rust fixada
-├── CHANGELOG.md                                 o que mudou em cada versão
-├── AGENTS.md                                    as regras para quem altera o repositório
-├── SECURITY.md SUPPORT.md                       como comunicar uma vulnerabilidade e onde perguntar
-└── CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE   como contribuir, o código de conduta e a licença
+eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]
+eh3d-gerberview info LAYER...
+eh3d-gerberview measure LAYER
+eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
+eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
+eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview project info FILE.eh3d
+eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
+eh3d-gerberview [gui] [LAYER...]
+eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]
+every command also takes [--max-bytes N] [--arc-tolerance MM]
 ```
 
 ## ⚙️ Configuração
@@ -232,10 +189,19 @@ EH3D-GERBERVIEWER/
 │   ├── layers.rs                                testes da pilha: opacidade no todo, ordem, limites e avisos
 │   ├── ruler.rs                                 testes da régua: ajuste, tolerância, unidades, ângulo e o comando
 │   ├── settings.rs                              testes do ficheiro de configuração: intervalos, linhas, limites e cópias danificadas
-│   ├── reqs.rs                                  testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente
+│   ├── reqs.rs                                  testes do registo de requisitos
 │   ├── project.rs                               testes do projeto: ramos, desatualizado, linha de comandos e janela
 │   ├── step_repeat.rs                           testes da repetição: cópias, limite e notas
-│   └── compose.rs                               testes da composição: cortes, furos, blocos, macros e limites
+│   ├── compose.rs                               testes da composição: cortes, furos, blocos, macros e limites
+│   ├── atomic.rs                                testes de que `render` escreve a imagem inteira e nunca sobre uma camada
+│   ├── attribute_colour.rs                      testes da cor e do nome de uma camada a partir do seu `.FileFunction`
+│   ├── behaviour.rs                             testes no limite exato de cada regra: zoom e deslocamento, a lista de ficheiros, as definições
+│   ├── doubts.rs                                testes do que não pode passar em silêncio: um ficheiro talvez cortado, sem unidades
+│   ├── exact.rs                                 testes de que `render` e `check` dizem o que não é desenhado exatamente e `--exact` recusa
+│   ├── exit_codes.rs                            testes dos códigos de saída da suite: 0, 1 e 2
+│   ├── more.rs                                  mais testes: os limites das medidas e os furos fora do cobre
+│   ├── private_corpus.rs                        testes dos leitores sobre uma coleção privada de ficheiros de amostra
+│   └── readme.rs                                testes que executam o que o README promete, linha a linha, nos ficheiros de examples/
 ├── examples/
 │   ├── sample.gtl                               um exemplo para experimentar o programa
 │   ├── sample.ncd                               um exemplo para experimentar o programa
@@ -246,7 +212,8 @@ EH3D-GERBERVIEWER/
 │   ├── REQUIREMENTS.md                          o registo de requisitos: estado, evidência e teste de cada um
 │   ├── SCOPE.md                                 para que serve, o que não fará e o que nunca decide
 │   ├── STATUS.md                                o que existe, o que falta e o que continua em aberto
-│   └── structure.json                           dados da imagem de Estrutura
+│   ├── structure.json                           dados da imagem de Estrutura
+│   └── THIRD_PARTY_NOTICES                      os avisos de terceiros: os crates com que o programa é compilado e as suas licenças
 ├── tools/                                       verificação da CI e do README e ferramentas de imagens
 ├── images/                                      banner e as imagens de Arquitetura e Estrutura do repositório
 ├── .github/                                     fluxos de CI e de publicação, modelos de issues e pull requests
@@ -297,6 +264,7 @@ O README e os textos existem em inglês, espanhol, francês, italiano, alemão, 
 * [Ainda não](docs/NOT_YET.md): boas ideias que ficam fora desta versão.
 * [Regras para alterar o repositório](AGENTS.md): as regras para quem altera o repositório.
 * [Dados de arquitetura e estrutura](docs/architecture.json): os dados a partir dos quais as duas imagens são desenhadas.
+* [Avisos de terceiros](docs/THIRD_PARTY_NOTICES): os crates com que o programa é compilado, as suas licenças e os seus avisos de direitos de autor.
 
 ## 🤝 Contribuir e comunidade
 
