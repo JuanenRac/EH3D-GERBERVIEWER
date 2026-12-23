@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.8] - A flashed macro or block can no longer hang the viewer or fill the memory
+
 - The workflows build against the EH3D-CORE-LIBS whose file readers limit what a small hostile file can make them do.
 
 ### Fixed
