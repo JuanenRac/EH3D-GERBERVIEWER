@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A layer that flashes a big aperture macro many times no longer hangs the program or fills the memory:** the macro of an aperture was worked out again for every flash, and nothing limited the shapes the flashes of a composed layer made. Each aperture is now worked out once, and the flashes of a layer may ask for twenty times `compose_max_items` shapes and points together; past it the rest of the flashes are left out and the layer says that it is not complete. Two new tests.
+
 ## [0.1.7] - Current reader limits and checksum list
 
 - This release is built against EH3D-COMMON v0.5.0 and EH3D-CORE-LIBS v0.2.0.

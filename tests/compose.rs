@@ -359,3 +359,40 @@ fn a_clear_object_inside_a_block_takes_away_what_was_drawn_outside_it() {
     assert!(!copper(&twice, 2.5, 5.0) && !copper(&twice, 7.5, 5.0));
     assert!(copper(&twice, 5.0, 5.0));
 }
+
+/// A macro of this many round pads, flashed this many times, turned so that the layer is composed.
+fn many_pads(pads: usize, flashes: usize, turn: &str) -> String {
+    format!(
+        "%FSLAX24Y24*%\n%MOMM*%\n%AMPADS*\n{}%\n%ADD10PADS*%\n{turn}D10*\n{}M02*\n",
+        "1,1,0.1,0,0*\n".repeat(pads),
+        "X0Y0D03*\n".repeat(flashes)
+    )
+}
+
+#[test]
+fn the_flashes_of_a_big_macro_stop_at_the_work_of_the_limit() {
+    let file = eh3d_parser_gerber::parse(&many_pads(500, 100, "%LR90*%\n"));
+    let compose = Compose {
+        max_items: 100,
+        ..Compose::default()
+    };
+    let scene = gerber_scene(&file, &Default::default(), &compose);
+    assert!(scene.shapes.len() <= 2000, "{}", scene.shapes.len());
+    assert!(scene.is_truncated(), "{:?}", scene.notes);
+    // the same macro with room for it is drawn whole
+    let scene = gerber_scene(&file, &Default::default(), &Compose::default());
+    assert_eq!(scene.shapes.len(), 50_000);
+    assert!(!scene.is_truncated(), "{:?}", scene.notes);
+}
+
+#[test]
+fn a_macro_is_worked_out_once_for_all_its_flashes() {
+    let file = eh3d_parser_gerber::parse(&many_pads(4000, 20_000, ""));
+    let start = std::time::Instant::now();
+    assert!(!needs_composition(&file));
+    assert!(
+        start.elapsed() < std::time::Duration::from_secs(10),
+        "{:?}",
+        start.elapsed()
+    );
+}

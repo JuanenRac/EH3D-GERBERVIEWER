@@ -13,6 +13,7 @@
 use crate::gap::Prim as Object;
 use crate::scene::{
     arc_points_with, from_gerber_with, swept_rectangle, Scene, SceneOptions, Shape,
+    SHAPE_LIMIT_NOTE,
 };
 use eh3d_geometry::boolean::{combine, BooleanOptions, Operation as Boolean};
 use eh3d_geometry::polygon::{ring_contains, signed_area, Containment, Region};
@@ -25,10 +26,16 @@ use eh3d_parser_gerber::{
 
 type Pt = (f64, f64);
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 /// The most objects the flashes of block apertures and the repeats may make, when the settings say nothing.
 pub const DEFAULT_MAX_ITEMS: usize = 1_000_000;
 /// The most times a clear shape cuts a shape of the layer, when the settings say nothing.
 pub const DEFAULT_MAX_CUTS: usize = 100_000;
+/// The work all the flashes of a composed layer may ask for, for each object of `max_items`: a shape of an aperture counts one, or one for each of its
+/// points. An aperture of a macro of a real board asks for a few dozen.
+const FLASH_WORK_PER_ITEM: usize = 20;
 
 const CLEAR_NOT_REMOVED: &str = "clear polarity is drawn as dark";
 const MACRO_NOT_DRAWN: &str = "a macro aperture is not drawn";
@@ -96,27 +103,31 @@ pub fn gerber_scene(file: &GerberFile, options: &SceneOptions, compose: &Compose
 
 /// Whether a file has anything that adding shapes one over the other does not draw as it is.
 pub fn needs_composition(file: &GerberFile) -> bool {
-    !file.image.is_identity()
-        || file.image.negative
-        || commands_need(file, &file.commands)
-        || file.apertures.values().any(|a| match a {
-            Aperture::Block { commands } => commands_need(file, commands),
-            _ => false,
-        })
+    !file.image.is_identity() || file.image.negative || {
+        // what a flash of each aperture needs is asked once: a macro is worked out for the aperture, not for every flash
+        let mut known = HashMap::new();
+        commands_need(file, &file.commands, &mut known)
+            || file.apertures.values().any(|a| match a {
+                Aperture::Block { commands } => commands_need(file, commands, &mut known),
+                _ => false,
+            })
+    }
 }
 
-fn commands_need(file: &GerberFile, commands: &[Command]) -> bool {
+fn commands_need(file: &GerberFile, commands: &[Command], known: &mut HashMap<u32, bool>) -> bool {
     let mut aperture = None;
     commands.iter().any(|c| match &c.op {
         Operation::SelectAperture(n) => {
-            aperture = file.apertures.get(n);
+            aperture = file.apertures.get(n).map(|a| (*n, a));
             false
         }
         Operation::Polarity(p) => *p == Polarity::Clear,
         Operation::LoadMirror(m) => *m != Mirror::None,
         Operation::LoadRotation(r) => *r != 0.0,
         Operation::LoadScale(s) => *s != 1.0,
-        Operation::Flash { .. } => aperture.is_some_and(|a| flash_needs(file, a)),
+        Operation::Flash { .. } => {
+            aperture.is_some_and(|(n, a)| *known.entry(n).or_insert_with(|| flash_needs(file, a)))
+        }
         _ => false,
     })
 }
@@ -666,6 +677,41 @@ fn build(parts: &[Part], t: &Affine, cutter: &mut Cutter, own: &mut Canvas) -> b
     complete
 }
 
+/// What the flashes of a composed layer share: each aperture read once, and the work that is left for them.
+struct Flashes {
+    read: HashMap<u32, Rc<ReadAperture>>,
+    left: usize,
+}
+
+struct ReadAperture {
+    parts: Vec<Part>,
+    complete: bool,
+    /// What one flash of it asks for (see [`FLASH_WORK_PER_ITEM`]).
+    work: usize,
+}
+
+/// The work of making a flash of these parts: the points of what is added, and every cut against every shape added.
+fn work_of(parts: &[Part]) -> usize {
+    let (mut points, mut adds, mut cuts) = (0usize, 0usize, 0usize);
+    for part in parts {
+        match part {
+            Part::Add(Shape::Region { pts }) => {
+                points = points.saturating_add(pts.len());
+                adds += 1;
+            }
+            Part::Add(_) => {
+                points = points.saturating_add(1);
+                adds += 1;
+            }
+            Part::Cut(_) => cuts += 1,
+            Part::Own(inner) => points = points.saturating_add(work_of(inner)),
+        }
+    }
+    points
+        .saturating_add(cuts.saturating_mul(adds.max(1)))
+        .max(1)
+}
+
 /// The pieces of one flash: a hole of an aperture never takes copper of the layer away.
 fn flash(
     file: &GerberFile,
@@ -673,17 +719,36 @@ fn flash(
     t: &Affine,
     cutter: &mut Cutter,
     scene: &mut Scene,
+    flashes: &mut Flashes,
 ) -> Vec<Piece> {
     let Some(aperture) = file.apertures.get(&number) else {
         note(scene, "a flash with no aperture selected is not drawn");
         return Vec::new();
     };
-    let (parts, complete) = aperture_parts(file, aperture);
-    if !complete {
+    let read = flashes
+        .read
+        .entry(number)
+        .or_insert_with(|| {
+            let (parts, complete) = aperture_parts(file, aperture);
+            let work = work_of(&parts);
+            Rc::new(ReadAperture {
+                parts,
+                complete,
+                work,
+            })
+        })
+        .clone();
+    if read.work > flashes.left {
+        flashes.left = 0;
+        note(scene, SHAPE_LIMIT_NOTE);
+        return Vec::new();
+    }
+    flashes.left -= read.work;
+    if !read.complete {
         note(scene, MACRO_NOT_DRAWN);
     }
     let mut own = Canvas { pieces: Vec::new() };
-    if !build(&parts, t, cutter, &mut own) {
+    if !build(&read.parts, t, cutter, &mut own) {
         let text = if matches!(aperture, Aperture::Macro { .. }) {
             MACRO_NOT_DRAWN
         } else {
@@ -701,6 +766,7 @@ fn pieces_of(
     k: f64,
     cutter: &mut Cutter,
     scene: &mut Scene,
+    flashes: &mut Flashes,
 ) -> Vec<Piece> {
     let mm = |p: Pt| (p.0 * k, p.1 * k);
     let tolerance = cutter.tolerance;
@@ -731,6 +797,7 @@ fn pieces_of(
             &transform.then(Affine::scale(k, k)),
             cutter,
             scene,
+            flashes,
         ),
         Item::Stroke {
             aperture,
@@ -901,9 +968,13 @@ fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Sce
         left: compose.max_cuts,
     };
     let mut layer = Canvas { pieces: Vec::new() };
+    let mut flashes = Flashes {
+        read: HashMap::new(),
+        left: compose.max_items.saturating_mul(FLASH_WORK_PER_ITEM),
+    };
     for item in &image.items {
         let clear = (item.polarity == Polarity::Clear) != turned_over(&image, item.group);
-        for piece in pieces_of(file, &item.shape, k, &mut cutter, &mut scene) {
+        for piece in pieces_of(file, &item.shape, k, &mut cutter, &mut scene, &mut flashes) {
             if !clear {
                 layer.pieces.push(piece);
             } else if !layer.erase(&piece, &mut cutter) {
