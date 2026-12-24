@@ -10,7 +10,7 @@ The official state of each capability is in `REQUIREMENTS.md`. The register has 
 
 ## Open questions
 
-* How the window should paint a layer as a whole (the stack and its software picture exist; the window still paints shape by shape).
+* Whether painting the layers on the processor is fast enough to move the view of a very big board.
 * Whether the colour of the marks that a measure leaves in the window is easy to tell from the colour of every layer.
 * How a negative image should be bounded: it is drawn inside the box of what the file draws, because the file has no outline of the board.
 
@@ -23,6 +23,6 @@ The official state of each capability is in `REQUIREMENTS.md`. The register has 
 ## Known technical debt and omitted tests
 
 * The command `measure` still compares only round pads and tracks; the exact gap between every kind of shape is the command `gap` between two layers.
-* The window draws the overlapping shapes of one layer one over the other, so the opacity adds up where they meet, and it reads a configuration file only when one is opened or dropped on it.
+* The window reads a configuration file only when one is opened or dropped on it.
 * The drawing of the window is not covered by tests; only its logic is, and no person has looked at it on a screen.
 * Tests that need a screen or a real board are not written: the register names each as `planned:` with the test that will show it.

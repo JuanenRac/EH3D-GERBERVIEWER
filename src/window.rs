@@ -11,13 +11,13 @@ use crate::align::{
     all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
 };
 use crate::compose::{gerber_scene, Compose};
-use crate::draw::{Drawing, DEFAULT_FILL_MAX_WORK};
+use crate::draw::{paint_layers, Drawing, Map, Paint, Painted, DEFAULT_FILL_MAX_WORK};
 use crate::eh3dfile::{self, JobFile};
 use crate::lang::{fill, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
 use crate::looks_like_drill;
 use crate::measure::{min_clearance, narrowest_track, pad_centres};
-use crate::ruler::{measure_points, snap, Measurement, SnapKind, Snapped, Unit};
+use crate::ruler::{measure_points, Measurement, SnapIndex, SnapKind, Snapped, Unit};
 use crate::scene::{from_excellon, Bounds, Scene, SceneOptions, Shape};
 use crate::settings::Settings;
 use crate::svg::{attribute_color, attribute_label, default_color, render, Layer as SvgLayer};
@@ -25,8 +25,10 @@ use crate::viewport::Viewport;
 use eh3d_parser_gerber::{
     read_file_limited, Diagnostic, InputError, InputLimits, ReadError, Severity,
 };
+use std::cell::OnceCell;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The extensions of the files the window offers to open.
 pub const LAYER_EXTENSIONS: [&str; 20] = [
@@ -261,6 +263,89 @@ pub struct LayerView {
     pub job: Option<JobFile>,
     /// What the reader warned about: the first warning of each kind and how many there were.
     pub warnings: Vec<(Diagnostic, usize)>,
+    /// A number of its own, so that the picture knows when the layers are other ones.
+    id: u64,
+    /// The points the ruler can catch, made the first time the ruler looks at the layer.
+    snaps: OnceCell<SnapIndex>,
+    /// The box of the shapes, worked out once: the window asks for it at every frame.
+    bounds: OnceCell<Bounds>,
+}
+
+impl LayerView {
+    fn snap_index(&self) -> &SnapIndex {
+        self.snaps.get_or_init(|| SnapIndex::new(&self.scene))
+    }
+
+    fn bounds(&self) -> Bounds {
+        *self.bounds.get_or_init(|| self.scene.bounds())
+    }
+}
+
+/// The next number of a layer.
+static NEXT_LAYER: AtomicU64 = AtomicU64::new(0);
+
+/// What a picture of the layers depends on: its size and place, the limit of the filling, and each shown layer with its opacity and colour.
+#[derive(Debug, Clone, PartialEq)]
+struct PictureKey {
+    width: usize,
+    height: usize,
+    map: Map,
+    fill_max_work: usize,
+    layers: Vec<(u64, f64, (u8, u8, u8))>,
+}
+
+/// The picture of the layers of the window, painted again only when something it shows changes: moving the pointer or measuring does not paint the layers again, however big they are.
+#[derive(Debug, Default)]
+pub struct Picture {
+    key: Option<PictureKey>,
+    /// How many times it has been painted.
+    pub painted: u64,
+}
+
+impl Picture {
+    /// The new picture of an area of `width` x `height` points of the screen, each of `pixels_per_point` pixels, no side over `max_side` pixels; `None` when the last one still holds.
+    /// The number beside it says how many pixels a point of the screen has in the picture.
+    pub fn update(
+        &mut self,
+        win: &Window,
+        (width, height): (f64, f64),
+        pixels_per_point: f64,
+        max_side: usize,
+    ) -> Option<(Painted, f64)> {
+        let fits = max_side as f64 / width.max(height).max(1.0);
+        let ppp = pixels_per_point.min(fits);
+        let size = |v: f64| ((v * ppp).ceil().max(1.0) as usize).min(max_side.max(1));
+        let origin = win.viewport.to_screen(0.0, 0.0, width, height);
+        let usual = win.opacity();
+        let shown = || win.layers.iter().filter(|l| l.visible);
+        let key = PictureKey {
+            width: size(width),
+            height: size(height),
+            map: Map {
+                x0: origin.0 * ppp,
+                y0: origin.1 * ppp,
+                scale: win.viewport.px_per_mm * ppp,
+            },
+            fill_max_work: win.settings.window_fill_max_work,
+            layers: shown()
+                .map(|l| (l.id, l.opacity.unwrap_or(usual), l.rgb))
+                .collect(),
+        };
+        if self.key.as_ref() == Some(&key) {
+            return None;
+        }
+        let layers: Vec<Paint> = shown()
+            .map(|l| Paint {
+                drawing: &l.drawing,
+                rgb: l.rgb,
+                opacity: l.opacity.unwrap_or(usual),
+            })
+            .collect();
+        let painted = paint_layers(&layers, key.map, key.width, key.height);
+        self.painted += 1;
+        self.key = Some(key);
+        Some((painted, ppp))
+    }
 }
 
 /// The first warning of each code with the number of warnings of that code.
@@ -454,6 +539,9 @@ pub fn layer_from_bytes(
         opacity: None,
         job: None,
         warnings,
+        id: NEXT_LAYER.fetch_add(1, Ordering::Relaxed),
+        snaps: OnceCell::new(),
+        bounds: OnceCell::new(),
     })
 }
 
@@ -893,7 +981,7 @@ impl Window {
             if stack.push(layer).is_err() {
                 break;
             }
-            bounds.push(l.scene.bounds());
+            bounds.push(l.bounds());
         }
         let name = |i: usize| self.layers.get(i).map_or("", |l| l.name.as_str());
         stack
@@ -944,7 +1032,7 @@ impl Window {
             self.status = Status::NoLayer;
             return false;
         };
-        let point = match snap(&layer.scene, at, &self.settings) {
+        let point = match layer.snap_index().snap(&layer.scene, at, &self.settings) {
             Ok(p) => p,
             Err(why) => {
                 self.status = Status::Failed(why);
@@ -971,7 +1059,11 @@ impl Window {
             return None;
         }
         let index = self.selected?;
-        let point = snap(&self.layers.get(index)?.scene, at, &self.settings).ok()?;
+        let layer = self.layers.get(index)?;
+        let point = layer
+            .snap_index()
+            .snap(&layer.scene, at, &self.settings)
+            .ok()?;
         let open = self.ruler.measured.is_none() && self.ruler.layer == Some(index);
         let measure = self
             .ruler
@@ -1401,6 +1493,40 @@ mod tests {
         assert!(w.ruler_cancel());
         assert!(w.ruler.on && w.ruler.first.is_none() && w.ruler_marks().is_empty());
         assert!(!w.ruler_cancel());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_layers_are_painted_again_only_when_what_they_show_changes() {
+        let dir = scratch("picture");
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        w.fit(400.0, 300.0);
+        let mut picture = Picture::default();
+        let (first, ppp) = picture.update(&w, (400.0, 300.0), 2.0, 8192).unwrap();
+        assert_eq!((first.width, first.height, ppp), (800, 600, 2.0));
+        assert!(first.pixels.iter().any(|p| p[3] > 0));
+        // the ruler follows the pointer and catches points without painting the layers again
+        w.set_ruler(true);
+        assert!(w.ruler_click((0.0, 0.0)));
+        for k in 0..50 {
+            assert!(w.ruler_hover((f64::from(k) * 0.1, 1.0)).is_some());
+            assert!(picture.update(&w, (400.0, 300.0), 2.0, 8192).is_none());
+        }
+        assert_eq!(picture.painted, 1);
+        // the opacity, the zoom, hiding the layer, another layer and a smaller largest side each paint again
+        assert!(w.set_layer_opacity(0, 0.5));
+        assert!(picture.update(&w, (400.0, 300.0), 2.0, 8192).is_some());
+        w.viewport.pan_px(3.0, 0.0);
+        assert!(picture.update(&w, (400.0, 300.0), 2.0, 8192).is_some());
+        w.layers[0].visible = false;
+        let (empty, _) = picture.update(&w, (400.0, 300.0), 2.0, 8192).unwrap();
+        assert!(empty.pixels.iter().all(|p| p[3] == 0));
+        assert!(w.add_layer(&file_in(&dir, "bottom.gbl", COPPER)));
+        assert!(picture.update(&w, (400.0, 300.0), 2.0, 8192).is_some());
+        let (small, ppp) = picture.update(&w, (400.0, 300.0), 2.0, 200).unwrap();
+        assert_eq!((small.width, small.height, ppp), (200, 150, 0.5));
+        assert_eq!(picture.painted, 6);
         let _ = fs::remove_dir_all(&dir);
     }
 
