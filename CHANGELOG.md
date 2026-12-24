@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.9] - Built against the current shared libraries
+
 - The workflows build against the newest released versions of the sibling libraries of the suite.
 
 ### Fixed
