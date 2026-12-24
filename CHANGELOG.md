@@ -14,6 +14,10 @@ All notable changes to this project are documented here.
 - **The window fills regions of more than 400 corners:** a cut pour or an inverted negative image was drawn as an outline only. A region is now filled in horizontal strips by the even-odd rule, so holes joined by a slit stay empty and the number of triangles grows with the number of corners. Tried with tests on rings of up to 60000 corners; nobody has looked at it on a screen.
 - **A configuration file opened after the layers applies `colour_by_attribute` to them:** the layers that were open kept the colour they had. With a test.
 
+### Changed
+
+- **One word for one thing in the translations:** Spanish says "archivo" (it said "fichero" in places); Italian says "livello" for a layer of a Gerber or drawing file. The term the suite already used most was taken; no native speaker reviewed it.
+
 ## [0.1.8] - A flashed macro or block can no longer hang the viewer or fill the memory
 
 - The workflows build against the EH3D-CORE-LIBS whose file readers limit what a small hostile file can make them do.

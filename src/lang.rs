@@ -217,7 +217,7 @@ impl Msg {
             ],
             Msg::DropHint => [
                 "Drop Gerber layers or drill files here or press Add",
-                "Suelte aquí capas Gerber o ficheros de taladros o pulse Añadir",
+                "Suelte aquí capas Gerber o archivos de taladros o pulse Añadir",
                 "Gerber-Ebenen oder Bohrdateien hierher ziehen oder auf Hinzufügen klicken",
                 "Déposez des couches Gerber ou des fichiers de perçage ici ou appuyez sur Ajouter",
                 "Trascina qui livelli Gerber o file di foratura o premi Aggiungi",
@@ -317,7 +317,7 @@ impl Msg {
             ],
             Msg::OpenTitle => [
                 "Add a Gerber layer or a drill file",
-                "Añadir una capa Gerber o un fichero de taladros",
+                "Añadir una capa Gerber o un archivo de taladros",
                 "Gerber-Ebene oder Bohrdatei hinzufügen",
                 "Ajouter une couche Gerber ou un fichier de perçage",
                 "Aggiungi un livello Gerber o un file di foratura",
@@ -357,7 +357,7 @@ impl Msg {
             ],
             Msg::AllFiles => [
                 "All files",
-                "Todos los ficheros",
+                "Todos los archivos",
                 "Alle Dateien",
                 "Tous les fichiers",
                 "Tutti i file",
@@ -387,7 +387,7 @@ impl Msg {
             ],
             Msg::FileName => [
                 "File name",
-                "Nombre del fichero",
+                "Nombre del archivo",
                 "Dateiname",
                 "Nom du fichier",
                 "Nome del file",
@@ -457,7 +457,7 @@ impl Msg {
             ],
             Msg::SameFile => [
                 "The output file is the layer itself; choose another name",
-                "El fichero de salida es la propia capa; elija otro nombre",
+                "El archivo de salida es la propia capa; elija otro nombre",
                 "Die Ausgabedatei ist die Ebene selbst; einen anderen Namen wählen",
                 "Le fichier de sortie est la couche elle-même ; choisissez un autre nom",
                 "Il file di uscita è il livello stesso; scegli un altro nome",
@@ -467,7 +467,7 @@ impl Msg {
             ],
             Msg::NotSvg => [
                 "The picture file must end in .svg",
-                "El fichero de la imagen debe acabar en .svg",
+                "El archivo de la imagen debe acabar en .svg",
                 "Die Bilddatei muss auf .svg enden",
                 "Le fichier de l'image doit se terminer par .svg",
                 "Il file dell'immagine deve finire con .svg",
@@ -477,7 +477,7 @@ impl Msg {
             ],
             Msg::TooLarge => [
                 "{0}: the file is above the limit ({1} against {2})",
-                "{0}: el fichero supera el límite ({1} frente a {2})",
+                "{0}: el archivo supera el límite ({1} frente a {2})",
                 "{0}: die Datei überschreitet die Grenze ({1} gegenüber {2})",
                 "{0} : le fichier dépasse la limite ({1} contre {2})",
                 "{0}: il file supera il limite ({1} contro {2})",
@@ -587,7 +587,7 @@ impl Msg {
             ],
             Msg::ReportNothing => [
                 "Fewer than two Gerber layers and no drill file with copper: nothing was checked",
-                "Menos de dos capas Gerber y ningún fichero de taladros con cobre: no se comprobó nada",
+                "Menos de dos capas Gerber y ningún archivo de taladros con cobre: no se comprobó nada",
                 "Weniger als zwei Gerber-Ebenen und keine Bohrdatei mit Kupfer: es wurde nichts geprüft",
                 "Moins de deux couches Gerber et aucun fichier de perçage avec du cuivre : rien n'a été vérifié",
                 "Meno di due livelli Gerber e nessun file di foratura con rame: non è stato controllato nulla",
@@ -597,7 +597,7 @@ impl Msg {
             ],
             Msg::ReportInconclusive => [
                 "Inconclusive: part of the files could not be checked, so this is not a pass",
-                "No concluyente: una parte de los ficheros no se pudo comprobar, así que esto no es un aprobado",
+                "No concluyente: una parte de los archivos no se pudo comprobar, así que esto no es un aprobado",
                 "Nicht schlüssig: ein Teil der Dateien konnte nicht geprüft werden, daher ist die Prüfung nicht bestanden",
                 "Non concluant : une partie des fichiers n'a pas pu être vérifiée, ce n'est donc pas une réussite",
                 "Non conclusivo: una parte dei file non è stata controllata, quindi la verifica non è superata",

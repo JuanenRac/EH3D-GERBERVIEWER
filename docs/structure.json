@@ -15,7 +15,7 @@
   ],
   "tagline": {
     "en": "Two levels: the folders, and the files that carry the logic.",
-    "es": "Dos niveles: las carpetas y los ficheros que llevan la lógica.",
+    "es": "Dos niveles: las carpetas y los archivos que llevan la lógica.",
     "de": "Zwei Ebenen: die Ordner und die Dateien, die die Logik tragen.",
     "fr": "Deux niveaux : les dossiers et les fichiers qui portent la logique.",
     "it": "Due livelli: le cartelle e i file che portano la logica.",
@@ -46,7 +46,7 @@
           "name": "cli_args.rs",
           "desc": {
             "en": "the arguments of the command line, the same file in every small utility",
-            "es": "los argumentos de la línea de comandos, el mismo fichero en cada utilidad pequeña",
+            "es": "los argumentos de la línea de comandos, el mismo archivo en cada utilidad pequeña",
             "de": "die Argumente der Kommandozeile, dieselbe Datei in jedem kleinen Werkzeug",
             "fr": "les arguments de la ligne de commande, le même fichier dans chaque petit utilitaire",
             "it": "gli argomenti della riga di comando, lo stesso file in ogni piccola utilità",
@@ -202,7 +202,7 @@
           "name": "settings.rs",
           "desc": {
             "en": "the settings from the configuration file, with a range for each",
-            "es": "los ajustes del fichero de configuración, con un rango para cada uno",
+            "es": "los ajustes del archivo de configuración, con un rango para cada uno",
             "de": "die Einstellungen aus der Konfigurationsdatei, jeweils mit Wertebereich",
             "fr": "les réglages du fichier de configuration, chacun avec sa plage",
             "it": "le impostazioni del file di configurazione, ciascuna con il suo intervallo",
@@ -274,7 +274,7 @@
           "name": "fuzz.rs",
           "desc": {
             "en": "fuzz tests with a fixed seed: damaged files, cuts and odd numbers",
-            "es": "pruebas con semilla fija: ficheros dañados, cortes y números raros",
+            "es": "pruebas con semilla fija: archivos dañados, cortes y números raros",
             "de": "Tests mit festem Startwert: beschädigte Dateien, Abschnitte und seltsame Zahlen",
             "fr": "tests à graine fixe : fichiers abîmés, coupures et nombres étranges",
             "it": "test con seme fisso: file danneggiati, tagli e numeri strani",
@@ -287,7 +287,7 @@
           "name": "golden.rs",
           "desc": {
             "en": "tests of the output of the commands on the example files, worked out by hand",
-            "es": "tests de la salida de las órdenes con los ficheros de ejemplo, calculada a mano",
+            "es": "tests de la salida de las órdenes con los archivos de ejemplo, calculada a mano",
             "de": "Tests der Ausgabe der Befehle für die Beispieldateien, von Hand berechnet",
             "fr": "tests de la sortie des commandes sur les fichiers d'exemple, calculée à la main",
             "it": "test dell'output dei comandi sui file di esempio, calcolato a mano",
@@ -365,7 +365,7 @@
           "name": "settings.rs",
           "desc": {
             "en": "tests of the configuration file: ranges, lines, limits and damaged copies",
-            "es": "pruebas del fichero de configuración: rangos, líneas, límites y copias dañadas",
+            "es": "pruebas del archivo de configuración: rangos, líneas, límites y copias dañadas",
             "de": "Tests der Konfigurationsdatei: Bereiche, Zeilen, Grenzen, beschädigte Kopien",
             "fr": "tests du fichier de configuration : plages, lignes, limites et copies abîmées",
             "it": "test del file di configurazione: intervalli, righe, limiti e copie danneggiate",
@@ -433,7 +433,7 @@
             "es": "pruebas de que `render` escribe la imagen entera y nunca sobre una capa",
             "de": "Tests, dass `render` das Bild ganz schreibt und nie über eine Lage",
             "fr": "tests que `render` écrit l'image entière et jamais sur une couche",
-            "it": "test che `render` scriva l'immagine intera e mai sopra uno strato",
+            "it": "test che `render` scriva l'immagine intera e mai sopra un livello",
             "ja": "`render` が画像を完全に書き、層を上書きしないことのテスト",
             "zh": "`render` 完整写出图片且从不覆盖图层的测试",
             "pt": "testes de que `render` escreve a imagem inteira e nunca sobre uma camada"
@@ -446,7 +446,7 @@
             "es": "pruebas del color y el nombre de una capa según su `.FileFunction`",
             "de": "Tests von Farbe und Name einer Lage nach ihrem `.FileFunction`",
             "fr": "tests de la couleur et du nom d'une couche d'après son `.FileFunction`",
-            "it": "test del colore e del nome di uno strato dal suo `.FileFunction`",
+            "it": "test del colore e del nome di un livello dal suo `.FileFunction`",
             "ja": "`.FileFunction` による層の色と名前のテスト",
             "zh": "按 `.FileFunction` 确定图层颜色和名称的测试",
             "pt": "testes da cor e do nome de uma camada a partir do seu `.FileFunction`"
@@ -456,7 +456,7 @@
           "name": "behaviour.rs",
           "desc": {
             "en": "tests at the exact edge of each rule: zoom and pan, the list of files, the settings",
-            "es": "pruebas en el borde exacto de cada regla: zoom y desplazamiento, la lista de ficheros, los ajustes",
+            "es": "pruebas en el borde exacto de cada regla: zoom y desplazamiento, la lista de archivos, los ajustes",
             "de": "Tests an der genauen Grenze jeder Regel: Zoom und Verschieben, die Dateiliste, die Einstellungen",
             "fr": "tests au bord exact de chaque règle : zoom et déplacement, la liste des fichiers, les réglages",
             "it": "test al limite esatto di ogni regola: zoom e spostamento, l'elenco dei file, le impostazioni",
@@ -469,7 +469,7 @@
           "name": "doubts.rs",
           "desc": {
             "en": "tests of what must not pass in silence: a file that may be cut, no units",
-            "es": "pruebas de lo que no debe pasar en silencio: un fichero quizá cortado, sin unidades",
+            "es": "pruebas de lo que no debe pasar en silencio: un archivo quizá cortado, sin unidades",
             "de": "Tests dessen, was nicht still durchgehen darf: eine womöglich abgeschnittene Datei, keine Einheiten",
             "fr": "tests de ce qui ne doit pas passer en silence : un fichier peut-être coupé, sans unités",
             "it": "test di ciò che non deve passare in silenzio: un file forse troncato, senza unità",
@@ -521,7 +521,7 @@
           "name": "private_corpus.rs",
           "desc": {
             "en": "tests of the readers against a private collection of sample files",
-            "es": "pruebas de los lectores con una colección privada de ficheros de muestra",
+            "es": "pruebas de los lectores con una colección privada de archivos de muestra",
             "de": "Tests der Leser mit einer privaten Sammlung von Beispieldateien",
             "fr": "tests des lecteurs sur une collection privée de fichiers d'exemple",
             "it": "test dei lettori su una raccolta privata di file di esempio",
@@ -534,7 +534,7 @@
           "name": "readme.rs",
           "desc": {
             "en": "tests that run what the README promises, line by line, on the files of examples/",
-            "es": "pruebas que ejecutan lo que promete el README, línea a línea, con los ficheros de examples/",
+            "es": "pruebas que ejecutan lo que promete el README, línea a línea, con los archivos de examples/",
             "de": "Tests, die ausführen, was das README verspricht, Zeile für Zeile, mit den Dateien aus examples/",
             "fr": "tests qui exécutent ce que promet le README, ligne par ligne, sur les fichiers de examples/",
             "it": "test che eseguono ciò che promette il README, riga per riga, sui file di examples/",
