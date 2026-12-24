@@ -7,7 +7,7 @@
 //! primitives that clear are made as they are.
 
 use eh3d_gerberviewer::compose::{gerber_scene, needs_composition, Compose};
-use eh3d_gerberviewer::draw::triangulate;
+use eh3d_gerberviewer::draw::{fill_region, DEFAULT_FILL_MAX_WORK};
 use eh3d_gerberviewer::gap::Prim;
 use eh3d_gerberviewer::scene::{Scene, SceneOptions, Shape};
 use eh3d_gerberviewer::settings::Settings;
@@ -89,9 +89,12 @@ fn two_holes_stay_holes_and_the_window_fills_the_rest() {
     let Shape::Region { pts } = &s.shapes[0] else {
         panic!("{:?}", s.shapes);
     };
-    let filled: f64 = triangulate(pts)
+    let mut work = DEFAULT_FILL_MAX_WORK;
+    let fill = fill_region(pts, &mut work).expect("within the limit");
+    let filled: f64 = fill
+        .tris
         .iter()
-        .map(|t| ring_area(&[pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]]))
+        .map(|t| ring_area(&t.map(|i| fill.pts[i as usize])))
         .sum();
     assert!((filled - 92.0).abs() < 1e-3, "{filled}");
 }

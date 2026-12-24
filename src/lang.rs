@@ -77,10 +77,11 @@ pub enum Msg {
     SettingsLoaded,
     NotExact,
     ReportNotCompared,
+    RegionsOutlined,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 67] = [
+    pub const ALL: [Msg; 68] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -148,6 +149,7 @@ impl Msg {
         Msg::SettingsLoaded,
         Msg::NotExact,
         Msg::ReportNotCompared,
+        Msg::RegionsOutlined,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -812,6 +814,16 @@ impl Msg {
                 "正確には描かれていません: {0}",
                 "未精确绘制：{0}",
                 "não desenhado com exatidão: {0}",
+            ],
+            Msg::RegionsOutlined => [
+                "regions drawn as an outline only (window_fill_max_work): {0}",
+                "regiones dibujadas solo como contorno (window_fill_max_work): {0}",
+                "nur als Umriss gezeichnete Flächen (window_fill_max_work): {0}",
+                "régions dessinées seulement en contour (window_fill_max_work) : {0}",
+                "regioni disegnate solo come contorno (window_fill_max_work): {0}",
+                "輪郭のみで描画した領域 (window_fill_max_work): {0}",
+                "仅以轮廓绘制的区域 (window_fill_max_work)：{0}",
+                "regiões desenhadas apenas como contorno (window_fill_max_work): {0}",
             ],
             Msg::ReportNotCompared => [
                 "Not compared: {0} rectangular or obround pads and regions",

@@ -4,35 +4,62 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 //! What the window draws for the shapes of a layer: the shapes themselves and, for each filled region, the triangles that cover it (the screen fills triangles, and a region of copper
-//! is often not convex). Nothing here needs a screen.
+//! is often not convex: a pour that was cut has thousands of corners and its holes are joined to its outline by slits of no width). Nothing here needs a screen.
+
+use std::collections::BTreeMap;
 
 use crate::scene::Shape;
 
-/// Three corners, as places in the list of points of a region.
+/// Three corners, as places in the list of points of a filled region.
 pub type Tri = [u32; 3];
 
-/// The most corners of a region that are split into triangles; a larger one is drawn as an outline only (the split costs more than the square of the corners).
-pub const MAX_CORNERS: usize = 400;
+/// The work the regions of one layer may ask for, when the settings say nothing: a corner costs 1, each side that a horizontal strip of a region crosses costs 1 and each piece
+/// that is made costs `PIECE_WORK`.
+pub const DEFAULT_FILL_MAX_WORK: usize = 20_000_000;
+/// What one piece of the filling costs; it bounds the memory the triangles take.
+const PIECE_WORK: usize = 8;
+/// A side of a piece shorter than this (in millimetres) is no side: the two sides of a slit.
+const NO_WIDTH: f64 = 1e-9;
 
-/// The shapes of a layer with the triangles of each region (empty for the other shapes).
+/// The triangles that cover a region, with their own corners.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Fill {
+    pub pts: Vec<(f64, f64)>,
+    pub tris: Vec<Tri>,
+}
+
+/// The shapes of a layer with the filling of each region (empty for the other shapes).
 #[derive(Debug, Clone, Default)]
 pub struct Drawing {
     pub shapes: Vec<Shape>,
-    pub tris: Vec<Vec<Tri>>,
+    pub fills: Vec<Fill>,
+    /// How many regions are drawn as an outline only, because filling them would pass the limit of work.
+    pub outlined: usize,
 }
 
 impl Drawing {
     pub fn new(shapes: &[Shape]) -> Drawing {
-        let tris = shapes
+        Drawing::with_limit(shapes, DEFAULT_FILL_MAX_WORK)
+    }
+
+    /// The same with another limit for the work of filling all the regions together.
+    pub fn with_limit(shapes: &[Shape], max_work: usize) -> Drawing {
+        let mut work = max_work;
+        let mut outlined = 0;
+        let fills = shapes
             .iter()
             .map(|s| match s {
-                Shape::Region { pts } => triangulate(pts),
-                _ => Vec::new(),
+                Shape::Region { pts } => fill_region(pts, &mut work).unwrap_or_else(|| {
+                    outlined += 1;
+                    Fill::default()
+                }),
+                _ => Fill::default(),
             })
             .collect();
         Drawing {
             shapes: shapes.to_vec(),
-            tris,
+            fills,
+            outlined,
         }
     }
 
@@ -62,114 +89,157 @@ impl Drawing {
     }
 }
 
-fn cross(o: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
-    (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0)
+/// A side of a region that is not horizontal, from its lower end to its upper end.
+struct Side {
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
 }
 
-fn signed_area(pts: &[(f64, f64)], order: &[usize]) -> f64 {
-    let mut sum = 0.0;
-    for k in 0..order.len() {
-        let p = pts[order[k]];
-        let q = pts[order[(k + 1) % order.len()]];
-        sum += p.0 * q.1 - q.0 * p.1;
+impl Side {
+    fn x_at(&self, y: f64) -> f64 {
+        if y == self.y1 {
+            self.x1
+        } else {
+            self.x0 + (self.x1 - self.x0) * ((y - self.y0) / (self.y1 - self.y0))
+        }
     }
-    sum / 2.0
 }
 
-fn inside(p: (f64, f64), a: (f64, f64), b: (f64, f64), c: (f64, f64)) -> bool {
-    cross(a, b, p) >= 0.0 && cross(b, c, p) >= 0.0 && cross(c, a, p) >= 0.0
+fn spend(work: &mut usize, cost: usize) -> Option<()> {
+    *work = work.checked_sub(cost)?;
+    Some(())
 }
 
-/// The triangles that cover a simple polygon, cutting off one ear at a time. A polygon with fewer than three corners, with no area or with more than `MAX_CORNERS` gives none.
-/// A last corner equal to the first (a closed ring) is not counted twice.
-pub fn triangulate(pts: &[(f64, f64)]) -> Vec<Tri> {
-    let mut order: Vec<usize> = (0..pts.len()).collect();
-    if pts.len() > 3 && pts.first() == pts.last() {
-        order.pop();
+/// The piece between two sides from the height `from` to the height `to`, as one or two triangles that turn anticlockwise.
+fn piece(
+    out: &mut Fill,
+    left: &Side,
+    right: &Side,
+    from: f64,
+    to: f64,
+    work: &mut usize,
+) -> Option<()> {
+    let (a, b) = (left.x_at(from), right.x_at(from));
+    let (d, c) = (left.x_at(to), right.x_at(to));
+    let (bottom, top) = (b - a > NO_WIDTH, c - d > NO_WIDTH);
+    if !(bottom || top) {
+        return Some(());
     }
-    if order.len() < 3 || order.len() > MAX_CORNERS {
-        return Vec::new();
+    spend(work, PIECE_WORK)?;
+    let n = u32::try_from(out.pts.len()).ok()?;
+    out.pts.extend([(a, from), (b, from), (c, to), (d, to)]);
+    if bottom {
+        out.tris.push([n, n + 1, n + 2]);
     }
-    if pts.iter().any(|p| !(p.0.is_finite() && p.1.is_finite())) {
-        return Vec::new();
+    if top {
+        out.tris.push([n, n + 2, n + 3]);
     }
-    let area = signed_area(pts, &order);
-    if area.abs() < 1e-12 {
-        return Vec::new();
+    Some(())
+}
+
+/// The triangles that cover what is inside a region by the even-odd rule, cut in horizontal strips between the heights of its corners; a piece that goes on between the same two
+/// sides is one piece. A region with fewer than three corners, with no area or with a number that is not finite has none. `None` when it asks for more work than is left, which is
+/// taken from `work`.
+pub fn fill_region(pts: &[(f64, f64)], work: &mut usize) -> Option<Fill> {
+    let mut out = Fill::default();
+    if pts.len() < 3 || pts.iter().any(|p| !(p.0.is_finite() && p.1.is_finite())) {
+        return Some(out);
     }
-    if area < 0.0 {
-        order.reverse();
-    }
-    let mut out = Vec::new();
-    while order.len() > 3 {
-        let m = order.len();
-        let mut cut = None;
-        for i in 0..m {
-            let (a, b, c) = (order[(i + m - 1) % m], order[i], order[(i + 1) % m]);
-            if cross(pts[a], pts[b], pts[c]) <= 1e-12 {
-                continue;
-            }
-            let blocked = order.iter().any(|&p| {
-                p != a
-                    && p != b
-                    && p != c
-                    && pts[p] != pts[a]
-                    && pts[p] != pts[b]
-                    && pts[p] != pts[c]
-                    && inside(pts[p], pts[a], pts[b], pts[c])
+    spend(work, pts.len())?;
+    let mut sides: Vec<Side> = Vec::with_capacity(pts.len());
+    for (i, &p) in pts.iter().enumerate() {
+        let q = pts[(i + 1) % pts.len()];
+        if p.1 != q.1 {
+            let (lo, hi) = if p.1 < q.1 { (p, q) } else { (q, p) };
+            sides.push(Side {
+                x0: lo.0,
+                y0: lo.1,
+                x1: hi.0,
+                y1: hi.1,
             });
-            if !blocked {
-                cut = Some((i, [a as u32, b as u32, c as u32]));
-                break;
-            }
-        }
-        match cut {
-            Some((i, tri)) => {
-                out.push(tri);
-                order.remove(i);
-            }
-            // a polygon that crosses itself has no ear: the corner that blocks is dropped so that the rest is still filled
-            None => {
-                order.remove(0);
-            }
         }
     }
-    if order.len() == 3 && cross(pts[order[0]], pts[order[1]], pts[order[2]]) > 1e-12 {
-        out.push([order[0] as u32, order[1] as u32, order[2] as u32]);
+    sides.sort_by(|a, b| a.y0.total_cmp(&b.y0));
+    let mut heights: Vec<f64> = sides.iter().flat_map(|s| [s.y0, s.y1]).collect();
+    heights.sort_by(f64::total_cmp);
+    heights.dedup();
+    let mut next = 0;
+    let mut active: Vec<usize> = Vec::new();
+    // the pieces that are still growing: the two sides and the height each one started at
+    let mut open: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+    for strip in heights.windows(2) {
+        let (from, to) = (strip[0], strip[1]);
+        active.retain(|&s| sides[s].y1 > from);
+        while next < sides.len() && sides[next].y0 <= from {
+            active.push(next);
+            next += 1;
+        }
+        spend(work, active.len())?;
+        let middle = from + (to - from) / 2.0;
+        active.sort_by(|&a, &b| sides[a].x_at(middle).total_cmp(&sides[b].x_at(middle)));
+        let mut still = BTreeMap::new();
+        for pair in active.chunks_exact(2) {
+            let key = (pair[0], pair[1]);
+            still.insert(key, open.remove(&key).unwrap_or(from));
+        }
+        for ((l, r), start) in std::mem::replace(&mut open, still) {
+            piece(&mut out, &sides[l], &sides[r], start, from, work)?;
+        }
     }
-    out
+    if let Some(&end) = heights.last() {
+        for ((l, r), start) in open {
+            piece(&mut out, &sides[l], &sides[r], start, end, work)?;
+        }
+    }
+    Some(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn area_of(pts: &[(f64, f64)], tris: &[Tri]) -> f64 {
-        tris.iter()
-            .map(|t| cross(pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]) / 2.0)
+    fn filled(pts: &[(f64, f64)]) -> Fill {
+        let mut work = DEFAULT_FILL_MAX_WORK;
+        fill_region(pts, &mut work).expect("within the limit")
+    }
+
+    fn area_of(f: &Fill) -> f64 {
+        f.tris
+            .iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|i| f.pts[i as usize]);
+                let area = ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)) / 2.0;
+                assert!(area >= 0.0, "a triangle turns the wrong way");
+                area
+            })
             .sum()
     }
 
-    #[test]
-    fn a_square_is_two_triangles_with_its_area() {
-        let sq = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)];
-        let t = triangulate(&sq);
-        assert_eq!(t.len(), 2);
-        assert!((area_of(&sq, &t) - 4.0).abs() < 1e-9);
+    fn ring(n: usize) -> Vec<(f64, f64)> {
+        (0..n)
+            .map(|k| {
+                let a = k as f64 / n as f64 * std::f64::consts::TAU;
+                (a.cos(), a.sin())
+            })
+            .collect()
+    }
+
+    fn ring_area(n: usize) -> f64 {
+        n as f64 / 2.0 * (std::f64::consts::TAU / n as f64).sin()
     }
 
     #[test]
-    fn a_square_written_clockwise_gives_the_same_area() {
-        let sq = [(0.0, 0.0), (0.0, 2.0), (2.0, 2.0), (2.0, 0.0)];
-        let t = triangulate(&sq);
-        assert_eq!(t.len(), 2);
-        assert!((area_of(&sq, &t).abs() - 4.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn a_closed_ring_does_not_count_the_first_corner_twice() {
-        let sq = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0), (0.0, 0.0)];
-        assert_eq!(triangulate(&sq).len(), 2);
+    fn a_square_in_either_direction_is_two_triangles_with_its_area() {
+        let square = [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)];
+        let mut other = square;
+        other.reverse();
+        for pts in [square, other] {
+            let f = filled(&pts);
+            assert_eq!(f.tris.len(), 2);
+            assert!((area_of(&f) - 4.0).abs() < 1e-9);
+        }
     }
 
     #[test]
@@ -183,43 +253,67 @@ mod tests {
             (1.0, 3.0),
             (0.0, 3.0),
         ];
-        let t = triangulate(&l);
-        assert_eq!(t.len(), 4);
-        assert!((area_of(&l, &t) - 5.0).abs() < 1e-9);
+        assert!((area_of(&filled(&l)) - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_hole_joined_by_a_slit_stays_empty() {
+        // a square of 10 with a square hole of 2, the slit goes from the left side to the hole
+        let pts = [
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 4.0),
+            (4.0, 4.0),
+            (4.0, 6.0),
+            (6.0, 6.0),
+            (6.0, 4.0),
+            (4.0, 4.0),
+            (0.0, 4.0),
+        ];
+        assert!((area_of(&filled(&pts)) - 96.0).abs() < 1e-9);
     }
 
     #[test]
     fn what_cannot_be_filled_gives_no_triangles() {
-        assert!(triangulate(&[]).is_empty());
-        assert!(triangulate(&[(0.0, 0.0), (1.0, 1.0)]).is_empty());
-        assert!(triangulate(&[(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)]).is_empty());
-        assert!(triangulate(&[(0.0, 0.0), (f64::NAN, 1.0), (2.0, 0.0)]).is_empty());
-        let big: Vec<(f64, f64)> = (0..=MAX_CORNERS)
-            .map(|k| {
-                let a = k as f64 / (MAX_CORNERS + 1) as f64 * std::f64::consts::TAU;
-                (a.cos(), a.sin())
-            })
-            .collect();
-        assert!(triangulate(&big).is_empty());
+        assert!(filled(&[]).tris.is_empty());
+        assert!(filled(&[(0.0, 0.0), (1.0, 1.0)]).tris.is_empty());
+        assert!(filled(&[(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)])
+            .tris
+            .is_empty());
+        assert!(filled(&[(0.0, 0.0), (f64::NAN, 1.0), (2.0, 0.0)])
+            .tris
+            .is_empty());
     }
 
     #[test]
-    fn a_circle_of_many_corners_is_covered() {
-        let n = 60;
-        let ring: Vec<(f64, f64)> = (0..n)
-            .map(|k| {
-                let a = k as f64 / n as f64 * std::f64::consts::TAU;
-                (a.cos(), a.sin())
-            })
-            .collect();
-        let t = triangulate(&ring);
-        assert_eq!(t.len(), n - 2);
-        let polygon = n as f64 / 2.0 * (std::f64::consts::TAU / n as f64).sin();
-        assert!((area_of(&ring, &t) - polygon).abs() < 1e-9);
+    fn a_region_of_many_more_than_400_corners_is_covered() {
+        for n in [401, 5_000, 60_000] {
+            let f = filled(&ring(n));
+            assert!((area_of(&f) - ring_area(n)).abs() < 1e-6, "{n}");
+            assert!(f.tris.len() <= 2 * n, "{n}: {}", f.tris.len());
+        }
     }
 
     #[test]
-    fn the_drawing_keeps_a_list_of_triangles_for_each_shape() {
+    fn a_region_past_the_limit_of_work_is_counted_as_outlined() {
+        let shapes = [
+            Shape::Region { pts: ring(1_000) },
+            Shape::Region {
+                pts: vec![(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)],
+            },
+        ];
+        let small = Drawing::with_limit(&shapes, 100);
+        assert_eq!(small.outlined, 1);
+        assert!(small.fills[0].tris.is_empty());
+        assert!(!small.fills[1].tris.is_empty());
+        assert_eq!(Drawing::with_limit(&shapes, 0).outlined, 2);
+        assert_eq!(Drawing::new(&shapes).outlined, 0);
+    }
+
+    #[test]
+    fn the_drawing_keeps_a_filling_for_each_shape() {
         let d = Drawing::new(&[
             Shape::Disc {
                 x: 0.0,
@@ -231,8 +325,8 @@ mod tests {
             },
         ]);
         assert_eq!(d.shapes.len(), 2);
-        assert!(d.tris[0].is_empty());
-        assert_eq!(d.tris[1].len(), 1);
+        assert!(d.fills[0].tris.is_empty());
+        assert!(!d.fills[1].tris.is_empty());
     }
 
     #[test]

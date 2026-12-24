@@ -7,7 +7,7 @@
 //! gaps, the ruler, the words of the eight languages and the command line. Nothing here uses a clock or the network.
 
 use eh3d_gerberviewer::browse::{list, matches_extension, size_text, start_dir, Browser};
-use eh3d_gerberviewer::draw::{triangulate, Drawing, MAX_CORNERS};
+use eh3d_gerberviewer::draw::{fill_region, Drawing, Fill, DEFAULT_FILL_MAX_WORK};
 use eh3d_gerberviewer::gap::{layer_gap, scene_gap, shape_gap};
 use eh3d_gerberviewer::lang::{fill, Lang, Msg};
 use eh3d_gerberviewer::layers::{Layer as StackLayer, Stack, Warning};
@@ -248,10 +248,16 @@ fn shoelace(pts: &[(f64, f64)]) -> f64 {
     sum / 2.0
 }
 
-fn tri_area(pts: &[(f64, f64)], tris: &[[u32; 3]]) -> f64 {
-    tris.iter()
+fn filled(pts: &[(f64, f64)]) -> Fill {
+    let mut work = DEFAULT_FILL_MAX_WORK;
+    fill_region(pts, &mut work).expect("within the limit")
+}
+
+fn tri_area(f: &Fill) -> f64 {
+    f.tris
+        .iter()
         .map(|t| {
-            let (a, b, c) = (pts[t[0] as usize], pts[t[1] as usize], pts[t[2] as usize]);
+            let [a, b, c] = t.map(|i| f.pts[i as usize]);
             ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)).abs() / 2.0
         })
         .sum()
@@ -267,51 +273,60 @@ fn regular(n: usize, radius: f64) -> Vec<(f64, f64)> {
 }
 
 #[test]
-fn a_convex_polygon_of_n_corners_is_n_minus_two_triangles_with_its_own_area_either_way_round() {
-    for n in [3, 4, 5, 8, 17, 60] {
+fn a_convex_polygon_of_n_corners_is_filled_with_its_own_area_either_way_round() {
+    for n in [3, 4, 5, 8, 17, 60, 401, 2_000] {
         let pts = regular(n, 10.0);
-        let tris = triangulate(&pts);
-        assert_eq!(tris.len(), n - 2, "{n}");
-        assert!(near(tri_area(&pts, &tris), shoelace(&pts).abs()), "{n}");
         let mut turned = pts.clone();
         turned.reverse();
-        let back = triangulate(&turned);
-        assert_eq!(back.len(), n - 2, "{n}");
-        assert!(near(tri_area(&turned, &back), shoelace(&pts).abs()), "{n}");
-        for t in &tris {
-            assert!(t.iter().all(|&i| (i as usize) < n));
+        for ring in [&pts, &turned] {
+            let f = filled(ring);
+            assert!(near(tri_area(&f), shoelace(&pts).abs()), "{n}");
+            assert!(f.tris.len() <= 2 * n, "{n}: {}", f.tris.len());
+            assert!(f
+                .tris
+                .iter()
+                .all(|t| t.iter().all(|&i| (i as usize) < f.pts.len())));
         }
     }
 }
 
 #[test]
-fn a_closed_ring_gives_the_same_triangles_as_the_same_ring_left_open() {
+fn a_closed_ring_gives_the_same_filling_as_the_same_ring_left_open() {
     let open = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
     let mut closed = open.to_vec();
     closed.push(open[0]);
-    assert_eq!(triangulate(&open), triangulate(&closed));
-    assert_eq!(triangulate(&open).len(), 2);
+    assert_eq!(filled(&open), filled(&closed));
+    assert_eq!(filled(&open).tris.len(), 2);
 }
 
 #[test]
 fn a_region_with_no_area_few_corners_or_a_number_that_is_not_finite_has_no_triangles() {
-    assert!(triangulate(&[]).is_empty());
-    assert!(triangulate(&[(0.0, 0.0), (1.0, 1.0)]).is_empty());
-    assert!(triangulate(&[(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)]).is_empty());
-    assert!(triangulate(&[(0.0, 0.0), (1.0, 0.0), (f64::NAN, 1.0)]).is_empty());
-    assert!(triangulate(&[(0.0, 0.0), (f64::INFINITY, 0.0), (0.0, 1.0)]).is_empty());
+    for pts in [
+        &[][..],
+        &[(0.0, 0.0), (1.0, 1.0)],
+        &[(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)],
+        &[(0.0, 0.0), (1.0, 0.0), (f64::NAN, 1.0)],
+        &[(0.0, 0.0), (f64::INFINITY, 0.0), (0.0, 1.0)],
+    ] {
+        assert!(filled(pts).tris.is_empty(), "{pts:?}");
+    }
 }
 
 #[test]
-fn a_region_of_the_most_corners_is_split_and_one_corner_more_is_drawn_as_an_outline_only() {
-    let edge = regular(MAX_CORNERS, 50.0);
-    assert_eq!(triangulate(&edge).len(), MAX_CORNERS - 2);
-    let over = regular(MAX_CORNERS + 1, 50.0);
-    assert!(triangulate(&over).is_empty());
+fn a_region_that_asks_for_more_work_than_is_left_is_not_filled() {
+    let pts = regular(100, 5.0);
+    let mut work = DEFAULT_FILL_MAX_WORK;
+    let whole = fill_region(&pts, &mut work).expect("within the limit");
+    let spent = DEFAULT_FILL_MAX_WORK - work;
+    let mut exact = spent;
+    assert_eq!(fill_region(&pts, &mut exact), Some(whole));
+    assert_eq!(exact, 0);
+    let mut short = spent - 1;
+    assert_eq!(fill_region(&pts, &mut short), None);
 }
 
 #[test]
-fn a_drawing_has_one_list_of_triangles_for_each_shape_and_only_a_region_has_any() {
+fn a_drawing_has_one_filling_for_each_shape_and_only_a_region_has_any() {
     let shapes = vec![
         disc(0.0, 0.0, 1.0),
         Shape::Region {
@@ -326,9 +341,9 @@ fn a_drawing_has_one_list_of_triangles_for_each_shape_and_only_a_region_has_any(
         },
     ];
     let drawing = Drawing::new(&shapes);
-    assert_eq!(drawing.tris.len(), shapes.len());
-    assert!(drawing.tris[0].is_empty() && drawing.tris[2].is_empty());
-    assert_eq!(drawing.tris[1].len(), 2);
+    assert_eq!(drawing.fills.len(), shapes.len());
+    assert!(drawing.fills[0].tris.is_empty() && drawing.fills[2].tris.is_empty());
+    assert_eq!(drawing.fills[1].tris.len(), 2);
     assert!(Drawing::new(&[]).extent().is_none());
 }
 

@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because nothing of this program has been compared with a collection of real boards.
 
-The register has 47 requirements: 39 implemented, 6 prototype, 2 planned and 0 validated. By progress: 39 done, 6 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 48 requirements: 39 implemented, 7 prototype, 2 planned and 0 validated. By progress: 39 done, 7 partial, 0 pending and 2 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -58,7 +58,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 
 | ID | Requirement | State | Progress | Evidence | Test | Limits |
 |---|---|---|---|---|---|---|
-| GRBV-025 | A measure is made by clicking on the picture and names the pads and tracks it measured. | prototype | partial | host-test | `ruler::the_ruler_snaps_both_ends_and_names_the_pads_it_measured` | The window takes the two clicks and draws the points and the line; it does not highlight the pads and no person has looked at it. |
+| GRBV-025 | A measure is made by clicking on the picture and names the pads and tracks it measured. | prototype | partial | host-test | `ruler::the_ruler_snaps_both_ends_and_names_the_pads_it_measured` | The window takes the two clicks, follows the pointer, writes the length and marks the pads and tracks it caught; the drawing is not covered by tests and no person has looked at it. |
 | GRBV-026 | A layer is drawn with its opacity as a whole. | prototype | partial | host-test | `layers::the_opacity_of_a_layer_does_not_add_up_where_its_shapes_overlap` | The SVG picture and a software picture of a stack paint a layer as a whole; the window gives each layer its own opacity but still paints shape by shape. |
 | GRBV-027 | The gap between rectangular pads, obround pads, tracks and regions is measured exactly, and it is 0 when they touch. | implemented | done | host-test | `gap::two_rectangles_are_apart_by_the_distance_of_their_sides_or_corners` | - |
 | GRBV-028 | A collection of real boards is drawn and measured and the numbers are compared with another viewer. | planned | blocked | none | `planned:real_boards::real_boards_are_drawn_and_measured_as_another_viewer_does` | Needs real boards from a person. |
@@ -91,3 +91,4 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | GRBV-045 | A negative image (`IPNEG`) is drawn as what the box of everything it draws holds and the image does not. | implemented | done | host-test | `compose::a_negative_image_is_drawn_as_what_the_box_holds_and_the_image_does_not` | The extent is the box of the drawn objects, because the file has no outline of the board; with nothing drawn, or past `compose_max_cuts`, it is drawn as positive and the note says so. |
 | GRBV-046 | A scale, a turn and a mirror of the apertures (`LS`, `LR`, `LM`) are applied to the pen of a track. | implemented | done | host-test | `compose::a_scale_of_the_pen_of_a_track_is_applied` | A rectangular pen is turned by a right angle only; any other pen that cannot be drawn is said. An image scale that differs between the axes stays not drawn on tracks and arcs. |
 | GRBV-047 | The measure of a layer marks the narrowest track and the two shapes of the smallest gap in the picture. | prototype | partial | host-test | `src/window::measuring_gives_the_narrowest_track_the_gap_and_the_pads` | The marks are chosen by tests; the drawing of the window is not covered and has not been looked at on a screen. |
+| GRBV-048 | The window fills a region of any number of corners, holes joined by a slit included, within a limit of work, and says how many regions are left as an outline. | prototype | partial | host-test | `src/draw::a_region_of_many_more_than_400_corners_is_covered` | The triangles are tested by their area; the drawing is not covered and has not been looked at on a screen. A region that crosses itself is filled only approximately. |

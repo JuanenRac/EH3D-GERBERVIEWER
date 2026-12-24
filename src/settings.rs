@@ -37,6 +37,8 @@ pub struct Settings {
     pub compose_max_items: usize,
     /// The most times a clear shape cuts a shape of a composed layer.
     pub compose_max_cuts: usize,
+    /// The most work the window spends filling the regions of one layer; a region past it is drawn as an outline and said.
+    pub window_fill_max_work: usize,
     /// Whether `check` holds the holes against the layer that is copper (by its attribute or its name) and not against the first layer given.
     pub copper_layer_by_role: bool,
     /// Whether a layer is given the colour, and `render` the name, that its attribute `.FileFunction` says (copper of the top, of the bottom or of an inner layer, mask, legend, paste, outline); with false they come from the extension of the file.
@@ -63,6 +65,7 @@ impl Default for Settings {
             compose_layers: true,
             compose_max_items: crate::compose::DEFAULT_MAX_ITEMS,
             compose_max_cuts: crate::compose::DEFAULT_MAX_CUTS,
+            window_fill_max_work: crate::draw::DEFAULT_FILL_MAX_WORK,
         }
     }
 }
@@ -164,6 +167,9 @@ impl Settings {
                 }
                 "compose_max_cuts" => {
                     s.compose_max_cuts = whole(value, key, 0, 10_000_000).map_err(wrap)?
+                }
+                "window_fill_max_work" => {
+                    s.window_fill_max_work = whole(value, key, 0, 100_000_000).map_err(wrap)?
                 }
                 other => return Err(format!("line {at}: unknown setting {other}")),
             }
