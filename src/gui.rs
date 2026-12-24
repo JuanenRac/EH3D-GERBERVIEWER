@@ -10,7 +10,7 @@ use crate::browse::{self, Browser};
 use crate::lang::{Lang, Msg};
 use crate::ruler::Unit;
 use crate::shot::{ShotRequest, ShotTheme, PATIENCE_FRAMES};
-use crate::window::{Report, Window, LAYER_EXTENSIONS};
+use crate::window::{Picture, Report, Window, LAYER_EXTENSIONS};
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, Pos2, Rect, Stroke, Vec2,
 };
@@ -47,6 +47,9 @@ struct App {
     shot: Option<ShotState>,
     dialog: Option<Dialog>,
     fit_pending: bool,
+    /// The layers as painted the last time, and the texture that holds them with the pixels it has for a point.
+    picture: Picture,
+    texture: Option<(egui::TextureHandle, f32)>,
 }
 
 impl App {
@@ -63,6 +66,8 @@ impl App {
             shot: None,
             dialog: None,
             fit_pending,
+            picture: Picture::default(),
+            texture: None,
         }
     }
 
@@ -357,8 +362,34 @@ impl App {
                         .to_world(f64::from(at.x), f64::from(at.y), w, h)
                 });
             }
+            self.update_picture(ui.ctx(), (w, h));
             self.paint(&painter, rect, hover);
         });
+    }
+
+    /// Puts the layers, each one painted as a whole, in the texture when what they show has changed.
+    fn update_picture(&mut self, ctx: &egui::Context, size: (f64, f64)) {
+        let max_side = ctx.input(|i| i.max_texture_side);
+        let ppp = f64::from(ctx.pixels_per_point());
+        let Some((painted, ppp)) = self.picture.update(&self.win, size, ppp, max_side) else {
+            return;
+        };
+        let pixels = painted
+            .pixels
+            .iter()
+            .map(|p| Color32::from_rgba_premultiplied(p[0], p[1], p[2], p[3]))
+            .collect();
+        let image = egui::ColorImage::new([painted.width, painted.height], pixels);
+        let options = egui::TextureOptions::LINEAR;
+        match &mut self.texture {
+            Some((texture, scale)) => {
+                texture.set(image, options);
+                *scale = ppp as f32;
+            }
+            None => {
+                self.texture = Some((ctx.load_texture("layers", image, options), ppp as f32));
+            }
+        }
     }
 
     fn paint(&self, painter: &egui::Painter, rect: Rect, hover: Option<(f64, f64)>) {
@@ -372,32 +403,27 @@ impl App {
         };
         let px = |mm: f64| (mm * scale) as f32;
         let painter = painter.with_clip_rect(rect);
-        let usual = self.win.opacity();
         let marks = self.win.ruler_marks();
-        for (li, layer) in self
-            .win
-            .layers
-            .iter()
-            .enumerate()
-            .filter(|(_, l)| l.visible)
-        {
-            let alpha = (layer.opacity.unwrap_or(usual).clamp(0.0, 1.0) * 255.0).round() as u8;
-            let (r, g, b) = layer.rgb;
-            let layer_colour = Color32::from_rgba_unmultiplied(r, g, b, alpha);
-            for (si, (shape, filling)) in layer
-                .drawing
-                .shapes
-                .iter()
-                .zip(&layer.drawing.fills)
-                .enumerate()
+        if let Some((texture, scale)) = &self.texture {
+            let size = texture.size_vec2() / *scale;
+            let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+            painter.image(
+                texture.id(),
+                Rect::from_min_size(rect.min, size),
+                uv,
+                Color32::WHITE,
+            );
+        }
+        // what the last measure found (the narrowest track, the two shapes of the smallest gap) and what the ruler caught, over the layers in the colour of the accent
+        for &(li, si) in self.win.highlight.iter().chain(&marks) {
+            if let Some((shape, filling)) = self
+                .win
+                .layers
+                .get(li)
+                .filter(|l| l.visible)
+                .and_then(|l| l.drawing.shapes.get(si).zip(l.drawing.fills.get(si)))
             {
-                // what the last measure found (the narrowest track, the two shapes of the smallest gap) and what the ruler caught in the colour of the accent
-                let colour = if self.win.highlight.contains(&(li, si)) || marks.contains(&(li, si))
-                {
-                    ACCENT
-                } else {
-                    layer_colour
-                };
+                let colour = ACCENT;
                 match shape {
                     Shape::Disc { x, y, r } => {
                         painter.circle_filled(at(*x, *y), px(*r).max(0.6), colour);

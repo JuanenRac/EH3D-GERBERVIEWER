@@ -11,6 +11,9 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **The window paints a layer with its opacity as a whole:** where pads, tracks and regions of one layer overlap they no longer get more solid; layers still add up over each other. The layers are painted into one picture of the area, and what the measure or the ruler marks is drawn over it in the colour of the accent. With tests on the pixels of the picture; nobody has looked at it on a screen.
+- **The ruler no longer looks at every shape each time the pointer moves:** the points that can catch a click are indexed by the part of the board they are in, the first time the ruler looks at a layer. On a layer of 480000 shapes made for the test, a release build on a CI runner took 3.0 ms per click looking at every shape and 3 µs with the index, which takes 68 ms to make.
+- **Big layers in the window:** the layers are painted again only when the view, the size or a layer changes, so moving the pointer or measuring does not paint them again; shapes outside the view are skipped, and the box of each layer is worked out once. Loading a layer and painting it while the view is moved still grow with its number of shapes: a layer of 320001 shapes made for the test was painted at 1600 x 900 in 63 ms (44 ms zoomed in ten times) in the same release build.
 - **The window fills regions of more than 400 corners:** a cut pour or an inverted negative image was drawn as an outline only. A region is now filled in horizontal strips by the even-odd rule, so holes joined by a slit stay empty and the number of triangles grows with the number of corners. Tried with tests on rings of up to 60000 corners; nobody has looked at it on a screen.
 - **A configuration file opened after the layers applies `colour_by_attribute` to them:** the layers that were open kept the colour they had. With a test.
 
