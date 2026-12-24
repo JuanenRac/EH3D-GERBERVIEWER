@@ -180,7 +180,7 @@ pub fn fill_region(pts: &[(f64, f64)], work: &mut usize) -> Option<Fill> {
         let middle = from + (to - from) / 2.0;
         active.sort_by(|&a, &b| sides[a].x_at(middle).total_cmp(&sides[b].x_at(middle)));
         let mut still = BTreeMap::new();
-        for pair in active.chunks_exact(2) {
+        for pair in active.as_chunks::<2>().0 {
             let key = (pair[0], pair[1]);
             still.insert(key, open.remove(&key).unwrap_or(from));
         }
