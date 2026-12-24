@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The workflows build against the newest released versions of the sibling libraries of the suite.
+
 ### Fixed
 
 - **`gui` with an unknown option is a wrong use (fix, changes behaviour):** the option was taken as the name of a layer to open; it now ends with 2.
