@@ -11,7 +11,7 @@ use crate::align::{
     all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
 };
 use crate::compose::{gerber_scene, Compose};
-use crate::draw::Drawing;
+use crate::draw::{Drawing, DEFAULT_FILL_MAX_WORK};
 use crate::eh3dfile::{self, JobFile};
 use crate::lang::{fill, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
@@ -295,8 +295,15 @@ pub fn layer_warnings(layer: &LayerView, lang: Lang) -> Vec<Report> {
         .notes
         .iter()
         .map(|note| fill(Msg::NotExact.tr(lang), &[note.as_str()]));
+    let outlined = (layer.drawing.outlined > 0).then(|| {
+        fill(
+            Msg::RegionsOutlined.tr(lang),
+            &[layer.drawing.outlined.to_string().as_str()],
+        )
+    });
     warned
         .chain(noted)
+        .chain(outlined)
         .map(|message| Report::Finding {
             layer: layer.name.clone(),
             message,
@@ -628,7 +635,7 @@ impl Window {
         };
         match read_layer(path, self.lang, arc, self.settings.compose()) {
             Ok(mut layer) => {
-                self.colour_by_function(&mut layer);
+                self.apply_settings(&mut layer);
                 let b = layer.scene.bounds();
                 self.status = Status::Opened {
                     name: layer.name.clone(),
@@ -651,12 +658,21 @@ impl Window {
         }
     }
 
-    /// Gives a layer the colour its attribute `.FileFunction` says, unless `colour_by_attribute` is off or the file has none.
-    fn colour_by_function(&self, layer: &mut LayerView) {
-        if self.settings.colour_by_attribute {
-            if let Some(rgb) = layer.function_rgb {
-                layer.rgb = rgb;
-            }
+    /// Gives a layer what the settings say: the colour of its attribute `.FileFunction` (or, with `colour_by_attribute` off or no attribute, the colour of its name) and the filling
+    /// of its regions within `window_fill_max_work`.
+    fn apply_settings(&self, layer: &mut LayerView) {
+        let by_name = match &layer.job {
+            Some(job) => colour_name(&layer.name, &job.kind),
+            None => layer.name.as_str(),
+        };
+        layer.rgb = layer
+            .function_rgb
+            .filter(|_| self.settings.colour_by_attribute)
+            .unwrap_or_else(|| parse_hex(default_color(by_name)));
+        if self.settings.window_fill_max_work != DEFAULT_FILL_MAX_WORK || layer.drawing.outlined > 0
+        {
+            layer.drawing =
+                Drawing::with_limit(&layer.scene.shapes, self.settings.window_fill_max_work);
         }
     }
 
@@ -686,6 +702,11 @@ impl Window {
                 }
                 self.settings = settings;
                 self.set_unit(self.settings.unit);
+                let mut layers = std::mem::take(&mut self.layers);
+                for layer in &mut layers {
+                    self.apply_settings(layer);
+                }
+                self.layers = layers;
                 self.status = Status::SettingsLoaded {
                     name: file_name(path),
                 };
@@ -723,7 +744,7 @@ impl Window {
                 .map(|f| job_layer(f, lang, arc, self.settings.compose()))
                 .collect::<Result<Vec<_>, _>>()?;
             for layer in &mut layers {
-                self.colour_by_function(layer);
+                self.apply_settings(layer);
             }
             Ok((layers, eh3dfile::state(&eh3dfile::KIT, path)?))
         });
@@ -942,6 +963,50 @@ impl Window {
             }
         }
         true
+    }
+
+    /// What a click at `at` would catch, and the measure it would end when the first point is there; nothing while the ruler is off or no layer is selected.
+    pub fn ruler_hover(&self, at: (f64, f64)) -> Option<(Snapped, Option<Measurement>)> {
+        if !self.ruler.on {
+            return None;
+        }
+        let index = self.selected?;
+        let point = snap(&self.layers.get(index)?.scene, at, &self.settings).ok()?;
+        let open = self.ruler.measured.is_none() && self.ruler.layer == Some(index);
+        let measure = self
+            .ruler
+            .first
+            .clone()
+            .filter(|_| open)
+            .map(|from| measure_points(from, point.clone(), self.settings.unit));
+        Some((point, measure))
+    }
+
+    /// The pads and tracks the ruler has caught, as (layer, shape). A region is not marked: the whole pour would light up for one of its corners.
+    pub fn ruler_marks(&self) -> Vec<(usize, usize)> {
+        let Some((index, layer)) = self
+            .ruler
+            .layer
+            .and_then(|i| self.layers.get(i).map(|l| (i, l)))
+        else {
+            return Vec::new();
+        };
+        let second = self.ruler.measured.as_ref().map(|m| &m.to);
+        self.ruler
+            .first
+            .iter()
+            .chain(second)
+            .filter_map(|p| p.shape)
+            .filter(|&n| !matches!(layer.scene.shapes.get(n), None | Some(Shape::Region { .. })))
+            .map(|n| (index, n))
+            .collect()
+    }
+
+    /// Forgets the points of the ruler and leaves it on. Says whether there was any.
+    pub fn ruler_cancel(&mut self) -> bool {
+        let had = self.ruler.first.is_some();
+        self.clear_ruler();
+        had
     }
 
     /// What the ruler says, in the language of the person; nothing while it is off.
@@ -1312,6 +1377,55 @@ mod tests {
         assert!(w.highlight.contains(&(0, shape)));
         assert!(w.add_layer(&file_in(&dir, "bottom.gbl", COPPER)));
         assert!(w.highlight.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_ruler_previews_the_measure_marks_the_pads_it_caught_and_can_be_cancelled() {
+        let dir = scratch("ruler-preview");
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        assert!(w.ruler_hover((5.0, 5.0)).is_none());
+        w.set_ruler(true);
+        let (point, measure) = w.ruler_hover((5.05, 5.0)).unwrap();
+        assert_eq!((point.point, point.kind), ((5.0, 5.0), SnapKind::PadCentre));
+        assert!(measure.is_none());
+        assert!(w.ruler_marks().is_empty());
+        assert!(w.ruler_click((5.0, 5.0)));
+        assert_eq!(w.ruler_marks().len(), 1);
+        let (_, measure) = w.ruler_hover((8.0, 9.0)).unwrap();
+        assert!((measure.unwrap().distance - 5.0).abs() < 1e-9);
+        assert!(w.ruler_click((10.0, 10.0)));
+        assert_eq!(w.ruler_marks().len(), 2);
+        assert!(w.ruler_hover((8.0, 9.0)).unwrap().1.is_none());
+        assert!(w.ruler_cancel());
+        assert!(w.ruler.on && w.ruler.first.is_none() && w.ruler_marks().is_empty());
+        assert!(!w.ruler_cancel());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_loaded_after_the_layers_change_their_colour_and_filling() {
+        let dir = scratch("settings-after");
+        let region = "%FSLAX24Y24*%\n%MOMM*%\n%TF.FileFunction,Copper,L2,Bot*%\nG36*\nX00000Y00000D02*\nX100000Y00000D01*\nX100000Y100000D01*\nX00000Y00000D01*\nG37*\nM02*\n";
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", region)));
+        assert_eq!(w.layers[0].rgb, (0x3c, 0x7b, 0xc8));
+        assert_eq!(w.layers[0].drawing.outlined, 0);
+        let cfg = file_in(
+            &dir,
+            "a.cfg",
+            "colour_by_attribute = no\nwindow_fill_max_work = 0\n",
+        );
+        assert!(w.add_layer(&cfg));
+        assert_eq!(w.layers[0].rgb, (0xc8, 0xa3, 0x3c));
+        assert_eq!(w.layers[0].drawing.outlined, 1);
+        assert!(layer_warnings(&w.layers[0], Lang::En)
+            .iter()
+            .any(|r| r.text(Lang::En).contains("window_fill_max_work")));
+        assert!(w.add_layer(&file_in(&dir, "b.cfg", "")));
+        assert_eq!(w.layers[0].rgb, (0x3c, 0x7b, 0xc8));
+        assert_eq!(w.layers[0].drawing.outlined, 0);
         let _ = fs::remove_dir_all(&dir);
     }
 

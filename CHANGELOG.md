@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **The ruler of the window shows what it is doing:** the point a click would catch is ringed, the measure follows the pointer until the second click, its length is written on the picture, the pads and tracks it caught are painted in the colour of the accent (a region is not, so that a whole pour does not light up for one corner), and Esc or a right click forgets the measure. Its logic has a test; the drawing has not been looked at on a screen.
+- **New setting `window_fill_max_work`** (20000000): the most work the window spends filling the regions of one layer; past it a region is drawn as an outline and the layer says how many are (in the eight languages); 0 outlines them all.
+
+### Fixed
+
+- **The window fills regions of more than 400 corners:** a cut pour or an inverted negative image was drawn as an outline only. A region is now filled in horizontal strips by the even-odd rule, so holes joined by a slit stay empty and the number of triangles grows with the number of corners. Tried with tests on rings of up to 60000 corners; nobody has looked at it on a screen.
+- **A configuration file opened after the layers applies `colour_by_attribute` to them:** the layers that were open kept the colour they had. With a test.
+
 ## [0.1.8] - A flashed macro or block can no longer hang the viewer or fill the memory
 
 - The workflows build against the EH3D-CORE-LIBS whose file readers limit what a small hostile file can make them do.

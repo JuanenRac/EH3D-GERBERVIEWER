@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 259 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
+**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 263 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versão | `0.1.8` |
 | Maturidade | Funcional |
-| Testes | 259 |
+| Testes | 263 |
 | Tecnologias | Rust |
 | Em hardware real | Não experimentado: nada disto correu numa máquina |
 
@@ -52,7 +52,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 |---|---|---|
 | Núcleo | 🟡 | desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham; testado num computador com entradas normais e danificadas, não com uma coleção de ficheiros reais. |
 | Linha de comandos | 🟡 | `eh3d-gerberview` executa as mesmas funções da biblioteca e imprime o resultado; cada erro volta como mensagem e código de saída diferente de zero. |
-| Testes | 🟡 | 259 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
+| Testes | 🟡 | 263 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
 | Segurança | 🟡 | Rust seguro e simples (`forbid(unsafe_code)`): nada entra em pânico com os ficheiros recebidos e um valor mau é um erro com o seu motivo; sem revisão independente. |
 | Janela | 🟠 | Escrita (egui, `--features gui`): adicionar ou largar várias camadas e ficheiros de furação, mostrar ou ocultar cada uma, zoom e deslocamento, medir, verificar o alinhamento, exportar a imagem em SVG; a sua lógica está testada, mas ainda não foi vista num ecrã. |
 | Hardware real | 🔴 | Não experimentado: nada disto foi executado numa máquina. |
@@ -60,7 +60,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 
 ## 🎯 Visão geral
 
-* **As formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, retangulares, ovais), pistas com a sua largura, regiões e arcos, tudo em milímetros sejam quais forem as unidades do ficheiro; os furos de um ficheiro de furação são discos do diâmetro da sua ferramenta. Os blocos de repetição são desenhados como as suas cópias, até `step_repeat_max_commands` comandos. As cópias são feitas primeiro ao longo de Y e depois de X, e cada uma começa com a abertura, a polaridade e as transformações com que o bloco começou. A polaridade clara retira cobre pela ordem do ficheiro, as aberturas de bloco são desenhadas em cada disparo, e os furos de abertura, as aberturas poligonais e todas as primitivas de macro (incluindo as que apagam, moiré e thermal) são feitos tal como são (`compose_layers`); uma forma cortada passa a ser uma região, e cada furo é ligado ao seu contorno por uma ranhura de largura nula. O que não se consegue desenhar com exatidão (uma macro ilegível, uma repetição ou composição acima do seu limite, uma imagem negativa) é listado, uma vez cada. Uma pista traçada com uma abertura retangular é o retângulo varrido (o segmento e a abertura, um polígono), não uma linha de pontas redondas.
+* **As formas** (`src/scene.rs`, `eh3d-geometry`): pads (redondos, retangulares, ovais), pistas com a sua largura, regiões e arcos, tudo em milímetros sejam quais forem as unidades do ficheiro; os furos de um ficheiro de furação são discos do diâmetro da sua ferramenta. Os blocos de repetição são desenhados como as suas cópias, até `step_repeat_max_commands` comandos. As cópias são feitas primeiro ao longo de Y e depois de X, e cada uma começa com a abertura, a polaridade e as transformações com que o bloco começou. A polaridade clara retira cobre pela ordem do ficheiro, as aberturas de bloco são desenhadas em cada disparo, e os furos de abertura, as aberturas poligonais e todas as primitivas de macro (incluindo as que apagam, moiré e thermal) são feitos tal como são (`compose_layers`); uma forma cortada passa a ser uma região, e cada furo é ligado ao seu contorno por uma ranhura de largura nula. O que não se consegue desenhar com exatidão (uma macro ilegível, uma repetição ou composição acima do seu limite, uma imagem negativa que não se consegue inverter) é listado, uma vez cada. Uma pista traçada com uma abertura retangular é o retângulo varrido (o segmento e a abertura, um polígono), não uma linha de pontas redondas.
 * **A imagem** (`src/svg.rs`): cada camada é um grupo com a sua cor (pela extensão do ficheiro) e transparência, a placa vista de cima com y para cima; uma lista vazia de camadas dá uma imagem pequena vazia, e os nomes e cores são escapados e verificados.
 * **Medições e verificações** (`src/measure.rs`, `src/align.rs`): a pista mais estreita, a distância entre dois pads, a folga mínima entre pads redondos e pistas (de borda a borda, 0 onde se tocam), as camadas com o centro deslocado e os furos que não caem dentro do cobre. O `check` diz quando não há camadas para comparar em vez de afirmar que coincidem, e o `measure` aceita exatamente uma camada. Todos os comandos aceitam ainda `--max-bytes N` (um ficheiro maior é recusado antes de ser lido, com a mensagem na língua do sistema) e `--arc-tolerance MM` (o rigor dos arcos). Os furos são verificados contra a camada de cobre, reconhecida pelo atributo `.FileFunction` ou pelo nome (`copper_layer_by_role`). Uma camada é colorida pelo que diz o seu atributo `.FileFunction` (cobre de cima, de baixo ou interior, máscara, serigrafia, pasta, contorno) e o `render` dá-lhe o nome dessa função; sem atributo, ou com `colour_by_attribute` desligado, usa-se a extensão.
 * **O que pode faltar é dito:** a janela mostra os avisos dos leitores (no seu idioma) e o que de um ficheiro não é desenhado com exatidão, `measure`, `ruler` e `gap` escrevem-no na saída de erros, e `--exact` recusa também um ficheiro sem comando de fim ou sem unidades, ou cujo formato de coordenadas ou zeros teve de ser assumido. `check` assinala camadas sem nada para desenhar, um ficheiro de furação sem nenhum furo e um rasgo fora do cobre, e `gap --min` não é dado como superado quando pode faltar cobre numa camada.
@@ -98,7 +98,7 @@ Como as partes deste repositório se encaixam: quem o usa, o que contém e de qu
 
 **O projeto da suite.** Um ficheiro `.eh3d` tem um ramo por programa. `project info FICHEIRO.eh3d` mostra o trabalho (as camadas do ramo `manufacturing/`, um pacote `.eh3dproj`) e a imagem guardada no projeto, e `project render FICHEIRO.eh3d` desenha as camadas do trabalho e guarda a imagem no ramo `gerberviewer/`, com uma cópia das camadas usadas e o conteúdo do ramo de onde vêm. Nenhum outro ramo muda. Se o trabalho mudar depois, `project info` avisa que a imagem está desatualizada e termina com 1.
 
-Na janela, cada camada tem a sua opacidade e o seu lugar na pilha, uma camada tapada ou quase invisível é avisada, a régua toma dois cliques na camada escolhida e mede a partir do pad ou vértice apanhado (mm, polegadas ou mils), um ficheiro `.cfg` largado dá as definições e um `.eh3d` largado abre as camadas do seu trabalho para guardar a imagem no projeto.
+Na janela, cada camada tem a sua opacidade e o seu lugar na pilha, uma camada tapada ou quase invisível é avisada, a régua toma dois cliques na camada escolhida e mede a partir do pad ou vértice apanhado (mm, polegadas ou mils), um ficheiro `.cfg` largado dá as definições e um `.eh3d` largado abre as camadas do seu trabalho para guardar a imagem no projeto. A janela preenche todas as regiões, incluindo um plano de cobre cortado com milhares de vértices, até ao trabalho de `window_fill_max_work`; para além disso, uma região é desenhada como contorno e a camada di-lo. Com a régua ativa, o ponto que um clique apanharia é rodeado, a medida segue o ponteiro até ao segundo clique e mostra o seu comprimento, os pads e pistas apanhados são pintados na cor de destaque, e Esc ou um clique direito apaga-a.
 
 ## 🔌 Interfaces
 
@@ -122,7 +122,7 @@ every command also takes [--max-bytes N] [--arc-tolerance MM]
 
 ## ⚙️ Configuração
 
-Os valores que a pessoa ajusta vivem num ficheiro de configuração de linhas `chave = valor` (`examples/gerberview.cfg` lista cada chave com o seu valor por omissão e o seu intervalo): a tolerância de ajuste da régua, a unidade de uma medida, as opacidades das camadas e os limites de camadas e de pares comparados. Contém também o limite das cópias de repetição (`step_repeat_max_commands`) e a composição de uma camada (`compose_layers`, `compose_max_items`, `compose_max_cuts`). Os comandos `render`, `info`, `measure`, `check`, `ruler` e `gap` leem-no com `--config FICHEIRO`; um valor fora do seu intervalo, uma chave desconhecida ou uma chave escrita duas vezes é um erro que indica a sua linha. O resto é dado como argumentos da linha de comandos (ver Interfaces) e cada valor por omissão está escrito na ajuda do comando (`eh3d-gerberview help`). Os limites fixos são constantes com nome no código, cobertas por testes.
+Os valores que a pessoa ajusta vivem num ficheiro de configuração de linhas `chave = valor` (`examples/gerberview.cfg` lista cada chave com o seu valor por omissão e o seu intervalo): a tolerância de ajuste da régua, a unidade de uma medida, as opacidades das camadas e os limites de camadas e de pares comparados. Contém também o limite das cópias de repetição (`step_repeat_max_commands`) e a composição de uma camada (`compose_layers`, `compose_max_items`, `compose_max_cuts`, `window_fill_max_work`). Os comandos `render`, `info`, `measure`, `check`, `ruler` e `gap` leem-no com `--config FICHEIRO`; um valor fora do seu intervalo, uma chave desconhecida ou uma chave escrita duas vezes é um erro que indica a sua linha. O resto é dado como argumentos da linha de comandos (ver Interfaces) e cada valor por omissão está escrito na ajuda do comando (`eh3d-gerberview help`). Os limites fixos são constantes com nome no código, cobertas por testes.
 
 ## 🚀 Início rápido
 
@@ -140,7 +140,7 @@ Para tirar uma captura da janela sem a abrir à mão, execute-o com `--shot FICH
 
 ## 🧪 Testes
 
-O conjunto tem 259 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
+O conjunto tem 263 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilação e publicação
 

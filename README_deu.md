@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-gerberview`) mit 259 Tests, die auf einem Computer laufen: zeichnet Gerber-Lagen und Bohrdateien als SVG-Bild, misst Leiterbahnen und Abstände und prüft, ob die Lagen zueinander passen. Es hat ein Fenster (Build mit `--features gui`), das die Ebenen übereinander mit Zoom und Verschieben zeigt, das aber noch auf keinem Bildschirm angesehen wurde; es wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
+**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-gerberview`) mit 263 Tests, die auf einem Computer laufen: zeichnet Gerber-Lagen und Bohrdateien als SVG-Bild, misst Leiterbahnen und Abstände und prüft, ob die Lagen zueinander passen. Es hat ein Fenster (Build mit `--features gui`), das die Ebenen übereinander mit Zoom und Verschieben zeigt, das aber noch auf keinem Bildschirm angesehen wurde; es wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.1.8` |
 | Reifegrad | Funktionsfähig |
-| Tests | 259 |
+| Tests | 263 |
 | Technologie-Stack | Rust |
 | Auf echter Hardware | Nicht erprobt: nichts davon lief an einer Maschine |
 
@@ -52,7 +52,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 |---|---|---|
 | Kern | 🟡 | zeichnet Gerber-Lagen und Bohrdateien als SVG-Bild, misst Leiterbahnen und Abstände und prüft, ob die Lagen zueinander passen; am Computer mit normalen und beschädigten Eingaben getestet, nicht mit einer Sammlung echter Dateien. |
 | Kommandozeile | 🟡 | `eh3d-gerberview` führt dieselben Funktionen wie die Bibliothek aus und gibt das Ergebnis aus; jeder Fehler kommt als Meldung mit einem Exit-Code ungleich null zurück. |
-| Tests | 🟡 | 259 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. |
+| Tests | 🟡 | 263 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. |
 | Sicherheit | 🟡 | Reines sicheres Rust (`forbid(unsafe_code)`): nichts gerät bei den übergebenen Dateien in Panik und ein schlechter Wert ist ein Fehler mit Begründung; keine unabhängige Prüfung. |
 | Fenster | 🟠 | Geschrieben (egui, `--features gui`): mehrere Ebenen und Bohrdateien hinzufügen oder hineinziehen, jede ein- oder ausblenden, Zoom und Verschieben, messen, die Ausrichtung prüfen, das Bild als SVG exportieren; die Logik ist getestet, aber noch nicht auf einem Bildschirm angesehen. |
 | Echte Hardware | 🔴 | Nicht erprobt: nichts davon wurde an einer Maschine ausgeführt. |
@@ -60,7 +60,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 
 ## 🎯 Überblick
 
-* **Die Formen** (`src/scene.rs`, `eh3d-geometry`): Pads (rund, rechteckig, oval), Leiterbahnen mit Breite, Flächen und Bögen, alles in Millimetern, egal in welchen Einheiten die Datei steht; die Löcher einer Bohrdatei werden zu Scheiben im Durchmesser ihres Werkzeugs. Step-and-Repeat-Blöcke werden als ihre Kopien gezeichnet, bis zu `step_repeat_max_commands` Befehle. Die Kopien entstehen zuerst entlang Y und dann entlang X, und jede beginnt mit der Blende, der Polarität und den Transformationen, mit denen der Block begann. Clear-Polarität entfernt Kupfer in der Reihenfolge der Datei, Blockblenden werden bei jedem Blitz gezeichnet, und Blendenlöcher, Polygonblenden und alle Makro-Primitive (auch die löschenden, Moiré und Thermal) werden so erzeugt, wie sie sind (`compose_layers`); eine beschnittene Form wird zu einer Fläche, jedes Loch ist durch einen Schlitz ohne Breite mit dem Umriss verbunden. Was sich nicht exakt zeichnen lässt (ein unlesbares Makro, eine Wiederholung oder Zusammensetzung über ihrer Grenze, ein Negativbild), wird je einmal aufgelistet. Eine mit rechteckiger Blende gezeichnete Leiterbahn ist das überstrichene Rechteck (Strecke und Blende, ein Polygon), keine Linie mit runden Enden.
+* **Die Formen** (`src/scene.rs`, `eh3d-geometry`): Pads (rund, rechteckig, oval), Leiterbahnen mit Breite, Flächen und Bögen, alles in Millimetern, egal in welchen Einheiten die Datei steht; die Löcher einer Bohrdatei werden zu Scheiben im Durchmesser ihres Werkzeugs. Step-and-Repeat-Blöcke werden als ihre Kopien gezeichnet, bis zu `step_repeat_max_commands` Befehle. Die Kopien entstehen zuerst entlang Y und dann entlang X, und jede beginnt mit der Blende, der Polarität und den Transformationen, mit denen der Block begann. Clear-Polarität entfernt Kupfer in der Reihenfolge der Datei, Blockblenden werden bei jedem Blitz gezeichnet, und Blendenlöcher, Polygonblenden und alle Makro-Primitive (auch die löschenden, Moiré und Thermal) werden so erzeugt, wie sie sind (`compose_layers`); eine beschnittene Form wird zu einer Fläche, jedes Loch ist durch einen Schlitz ohne Breite mit dem Umriss verbunden. Was sich nicht exakt zeichnen lässt (ein unlesbares Makro, eine Wiederholung oder Zusammensetzung über ihrer Grenze, ein Negativbild, das sich nicht invertieren lässt), wird je einmal aufgelistet. Eine mit rechteckiger Blende gezeichnete Leiterbahn ist das überstrichene Rechteck (Strecke und Blende, ein Polygon), keine Linie mit runden Enden.
 * **Das Bild** (`src/svg.rs`): Jede Lage ist eine Gruppe mit eigener Farbe (nach der Dateiendung) und Transparenz, die Platine von oben mit y nach oben; eine leere Lagenliste ergibt ein kleines leeres Bild, Namen und Farben werden maskiert und geprüft.
 * **Messungen und Prüfungen** (`src/measure.rs`, `src/align.rs`): die schmalste Leiterbahn, der Abstand zweier Pads, der kleinste Abstand zwischen runden Pads und Bahnen (Rand zu Rand, 0 bei Berührung), Lagen mit verschobener Mitte und Löcher außerhalb des Kupfers. `check` sagt, wenn es keine Lagen zu vergleichen gibt, statt zu behaupten, dass sie übereinanderliegen, und `measure` nimmt genau eine Lage. Jeder Befehl nimmt außerdem `--max-bytes N` (eine größere Datei wird vor dem Lesen abgelehnt, mit der Meldung in der Sprache des Systems) und `--arc-tolerance MM` (wie genau Bögen nachgezeichnet werden). Die Löcher werden gegen die Kupferlage geprüft, erkannt am Attribut `.FileFunction` oder am Namen (`copper_layer_by_role`). Eine Ebene wird nach ihrem Attribut `.FileFunction` gefärbt (Kupfer oben, unten oder innen, Lötstopp, Bestückungsdruck, Paste, Umriss), und `render` benennt sie mit dieser Funktion; ohne Attribut oder bei `colour_by_attribute` aus gilt die Dateiendung.
 * **Was fehlen kann, wird gesagt:** Das Fenster zeigt die Warnungen der Leser (in seiner Sprache) und was von einer Datei nicht genau gezeichnet wird, `measure`, `ruler` und `gap` schreiben es in die Fehlerausgabe, und `--exact` weist auch eine Datei ohne Endebefehl oder ohne Einheiten sowie eine Datei, deren Koordinatenformat oder Nullen angenommen werden mussten, ab. `check` meldet Ebenen, in denen nichts zu zeichnen ist, eine Bohrdatei ohne Bohrung und ein Langloch außerhalb des Kupfers, und `gap --min` gilt nicht als bestanden, wenn in einer Ebene Kupfer fehlen kann.
@@ -98,7 +98,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
 
 **Das Projekt der Suite.** Eine `.eh3d`-Datei hat einen Zweig je Programm. `project info DATEI.eh3d` zeigt den Auftrag (die Ebenen des Zweigs `manufacturing/`, ein `.eh3dproj`-Paket) und das im Projekt gespeicherte Bild, und `project render DATEI.eh3d` zeichnet die Ebenen des Auftrags und speichert das Bild im Zweig `gerberviewer/`, mit einer Kopie der verwendeten Ebenen und dem Inhalt des Zweigs, aus dem sie stammen. Kein anderer Zweig ändert sich. Ändert sich der Auftrag danach, meldet `project info`, dass das Bild veraltet ist, und endet mit 1.
 
-Im Fenster hat jede Ebene ihre eigene Deckkraft und ihren Platz im Stapel, vor einer verdeckten oder fast unsichtbaren Ebene wird gewarnt, das Lineal nimmt zwei Klicks auf der gewählten Ebene und misst vom getroffenen Pad oder Eckpunkt (mm, Zoll oder mil), eine hineingezogene `.cfg`-Datei liefert die Einstellungen, und eine hineingezogene `.eh3d`-Datei öffnet die Ebenen ihres Auftrags, damit das Bild ins Projekt gespeichert werden kann.
+Im Fenster hat jede Ebene ihre eigene Deckkraft und ihren Platz im Stapel, vor einer verdeckten oder fast unsichtbaren Ebene wird gewarnt, das Lineal nimmt zwei Klicks auf der gewählten Ebene und misst vom getroffenen Pad oder Eckpunkt (mm, Zoll oder mil), eine hineingezogene `.cfg`-Datei liefert die Einstellungen, und eine hineingezogene `.eh3d`-Datei öffnet die Ebenen ihres Auftrags, damit das Bild ins Projekt gespeichert werden kann. Das Fenster füllt jede Fläche, auch eine beschnittene Kupferfläche mit Tausenden von Eckpunkten, bis zum Aufwand von `window_fill_max_work`; darüber wird eine Fläche als Umriss gezeichnet, und die Ebene sagt es. Bei eingeschaltetem Lineal wird der Punkt umringt, den ein Klick fangen würde, die Messung folgt dem Zeiger bis zum zweiten Klick und zeigt ihre Länge, die gefangenen Pads und Leiterbahnen werden in der Akzentfarbe gemalt, und Esc oder ein Rechtsklick verwirft sie.
 
 ## 🔌 Schnittstellen
 
@@ -122,7 +122,7 @@ every command also takes [--max-bytes N] [--arc-tolerance MM]
 
 ## ⚙️ Konfiguration
 
-Die Werte, die die Person einstellt, stehen in einer Konfigurationsdatei mit Zeilen `Schlüssel = Wert` (`examples/gerberview.cfg` listet jeden Schlüssel mit Standardwert und Bereich): die Einrast-Toleranz des Lineals, die Einheit einer Messung, die Deckkraft der Lagen und die Grenzen für Lagen und verglichene Paare. Sie enthält auch die Grenze der Step-and-Repeat-Kopien (`step_repeat_max_commands`) sowie das Zusammensetzen einer Lage (`compose_layers`, `compose_max_items`, `compose_max_cuts`). Die Befehle `render`, `info`, `measure`, `check`, `ruler` und `gap` lesen sie mit `--config DATEI`; ein Wert außerhalb seines Bereichs, ein unbekannter Schlüssel oder ein doppelt geschriebener Schlüssel ist ein Fehler, der die Zeile nennt. Alles andere wird als Argument der Kommandozeile angegeben (siehe Schnittstellen), und jeder Standardwert steht in der Hilfe des Befehls (`eh3d-gerberview help`). Die festen Grenzen stehen als benannte Konstanten im Code und sind durch Tests abgedeckt.
+Die Werte, die die Person einstellt, stehen in einer Konfigurationsdatei mit Zeilen `Schlüssel = Wert` (`examples/gerberview.cfg` listet jeden Schlüssel mit Standardwert und Bereich): die Einrast-Toleranz des Lineals, die Einheit einer Messung, die Deckkraft der Lagen und die Grenzen für Lagen und verglichene Paare. Sie enthält auch die Grenze der Step-and-Repeat-Kopien (`step_repeat_max_commands`) sowie das Zusammensetzen einer Lage (`compose_layers`, `compose_max_items`, `compose_max_cuts`, `window_fill_max_work`). Die Befehle `render`, `info`, `measure`, `check`, `ruler` und `gap` lesen sie mit `--config DATEI`; ein Wert außerhalb seines Bereichs, ein unbekannter Schlüssel oder ein doppelt geschriebener Schlüssel ist ein Fehler, der die Zeile nennt. Alles andere wird als Argument der Kommandozeile angegeben (siehe Schnittstellen), und jeder Standardwert steht in der Hilfe des Befehls (`eh3d-gerberview help`). Die festen Grenzen stehen als benannte Konstanten im Code und sind durch Tests abgedeckt.
 
 ## 🚀 Schnellstart
 
@@ -140,7 +140,7 @@ Um ein Bild des Fensters aufzunehmen, ohne es von Hand zu öffnen, starten Sie e
 
 ## 🧪 Tests
 
-Die Suite hat 259 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
+Die Suite hat 263 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
 
 ## 🏗️ Build und Veröffentlichung
 

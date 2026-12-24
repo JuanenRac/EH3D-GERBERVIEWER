@@ -345,11 +345,23 @@ impl App {
                         .zoom_at(f64::from(at.x), f64::from(at.y), w, h, factor);
                 }
             }
-            self.paint(&painter, rect);
+            let mut hover = None;
+            if self.win.ruler.on {
+                if response.secondary_clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    self.win.ruler_cancel();
+                }
+                hover = response.hover_pos().map(|p| {
+                    let at = p - rect.min;
+                    self.win
+                        .viewport
+                        .to_world(f64::from(at.x), f64::from(at.y), w, h)
+                });
+            }
+            self.paint(&painter, rect, hover);
         });
     }
 
-    fn paint(&self, painter: &egui::Painter, rect: Rect) {
+    fn paint(&self, painter: &egui::Painter, rect: Rect, hover: Option<(f64, f64)>) {
         use crate::scene::Shape;
         let vp = self.win.viewport;
         let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
@@ -361,6 +373,7 @@ impl App {
         let px = |mm: f64| (mm * scale) as f32;
         let painter = painter.with_clip_rect(rect);
         let usual = self.win.opacity();
+        let marks = self.win.ruler_marks();
         for (li, layer) in self
             .win
             .layers
@@ -371,15 +384,16 @@ impl App {
             let alpha = (layer.opacity.unwrap_or(usual).clamp(0.0, 1.0) * 255.0).round() as u8;
             let (r, g, b) = layer.rgb;
             let layer_colour = Color32::from_rgba_unmultiplied(r, g, b, alpha);
-            for (si, (shape, tris)) in layer
+            for (si, (shape, filling)) in layer
                 .drawing
                 .shapes
                 .iter()
-                .zip(&layer.drawing.tris)
+                .zip(&layer.drawing.fills)
                 .enumerate()
             {
-                // what the last measure found (the narrowest track, the two shapes of the smallest gap) in the colour of the accent
-                let colour = if self.win.highlight.contains(&(li, si)) {
+                // what the last measure found (the narrowest track, the two shapes of the smallest gap) and what the ruler caught in the colour of the accent
+                let colour = if self.win.highlight.contains(&(li, si)) || marks.contains(&(li, si))
+                {
                     ACCENT
                 } else {
                     layer_colour
@@ -409,19 +423,19 @@ impl App {
                         painter.circle_filled(b, width / 2.0, colour);
                     }
                     Shape::Region { pts } => {
-                        if tris.is_empty() {
+                        if filling.tris.is_empty() {
                             let line: Vec<Pos2> = pts.iter().map(|p| at(p.0, p.1)).collect();
                             painter.add(egui::Shape::closed_line(line, Stroke::new(1.0, colour)));
                         } else {
                             let mut mesh = egui::epaint::Mesh::default();
-                            for p in pts {
+                            for p in &filling.pts {
                                 mesh.vertices.push(egui::epaint::Vertex {
                                     pos: at(p.0, p.1),
                                     uv: egui::epaint::WHITE_UV,
                                     color: colour,
                                 });
                             }
-                            for t in tris {
+                            for t in &filling.tris {
                                 mesh.add_triangle(t[0], t[1], t[2]);
                             }
                             painter.add(egui::Shape::mesh(mesh));
@@ -430,17 +444,39 @@ impl App {
                 }
             }
         }
-        // the points of the ruler and the line between them
+        // the points of the ruler, the line between them and its length; while the second point is chosen the line follows the pointer
         let ink = Stroke::new(1.5, TEXT);
-        let ends: Vec<(f64, f64)> = match &self.win.ruler.measured {
+        let preview = hover.and_then(|p| self.win.ruler_hover(p));
+        let shown = self
+            .win
+            .ruler
+            .measured
+            .as_ref()
+            .or_else(|| preview.as_ref().and_then(|(_, m)| m.as_ref()));
+        let ends: Vec<(f64, f64)> = match shown {
             Some(m) => vec![m.from.point, m.to.point],
             None => self.win.ruler.first.iter().map(|p| p.point).collect(),
         };
         for end in &ends {
             painter.circle_stroke(at(end.0, end.1), 5.0, ink);
         }
-        if let [a, b] = ends[..] {
-            painter.line_segment([at(a.0, a.1), at(b.0, b.1)], ink);
+        if let Some((point, _)) = &preview {
+            painter.circle_stroke(
+                at(point.point.0, point.point.1),
+                3.0,
+                Stroke::new(1.0, ACCENT),
+            );
+        }
+        if let (Some(m), [a, b]) = (shown, &ends[..]) {
+            let (a, b) = (at(a.0, a.1), at(b.0, b.1));
+            painter.line_segment([a, b], ink);
+            let text = format!("{:.4} {}", m.distance, m.unit.label());
+            let font = egui::FontId::proportional(14.0);
+            let galley = painter.layout_no_wrap(text, font, TEXT);
+            let middle = a + (b - a) / 2.0;
+            let place = Rect::from_center_size(middle - Vec2::new(0.0, 14.0), galley.size());
+            painter.rect_filled(place.expand(3.0), 3.0, PANEL);
+            painter.galley(place.min, galley, TEXT);
         }
     }
 
