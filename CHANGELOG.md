@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`gui` with an unknown option is a wrong use (fix, changes behaviour):** the option was taken as the name of a layer to open; it now ends with 2.
+
 ### Added
 
 - **The ruler of the window shows what it is doing:** the point a click would catch is ringed, the measure follows the pointer until the second click, its length is written on the picture, the pads and tracks it caught are painted in the colour of the accent (a region is not, so that a whole pour does not light up for one corner), and Esc or a right click forgets the measure. Its logic has a test; the drawing has not been looked at on a screen.
