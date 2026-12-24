@@ -329,6 +329,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     let cmd = args.remove(0);
     if cmd == "gui" {
+        // the window takes layers only
+        if args.iter().any(|a| a == "--help" || a == "-h") {
+            println!("{HELP}");
+            return Ok(());
+        }
+        if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
+            return Err(format!("{option}: unknown option (see help)"));
+        }
         // a build with the window never gets here (main opens it): this one is only a command line
         return Err("this build has no window: build it with --features gui".into());
     }
@@ -782,7 +790,9 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
 fn window_request(args: &[String]) -> Option<Vec<String>> {
     match args {
         [] => Some(Vec::new()),
-        [a, rest @ ..] if a == "gui" => Some(rest.to_vec()),
+        [a, rest @ ..] if a == "gui" && !rest.iter().any(|f| f.starts_with('-')) => {
+            Some(rest.to_vec())
+        }
         [f] if !f.starts_with('-')
             && Path::new(f).extension().is_some()
             && Path::new(f).is_file() =>
