@@ -193,8 +193,8 @@ EH3D-GERBERVIEWER/
 │   ├── project.rs                               test del progetto: rami, superato, riga di comando e finestra
 │   ├── step_repeat.rs                           test della ripetizione: copie, limite e note
 │   ├── compose.rs                               test della composizione: tagli, fori, blocchi, macro e limiti
-│   ├── atomic.rs                                test che `render` scriva l'immagine intera e mai sopra uno strato
-│   ├── attribute_colour.rs                      test del colore e del nome di uno strato dal suo `.FileFunction`
+│   ├── atomic.rs                                test che `render` scriva l'immagine intera e mai sopra un livello
+│   ├── attribute_colour.rs                      test del colore e del nome di un livello dal suo `.FileFunction`
 │   ├── behaviour.rs                             test al limite esatto di ogni regola: zoom e spostamento, l'elenco dei file, le impostazioni
 │   ├── doubts.rs                                test di ciò che non deve passare in silenzio: un file forse troncato, senza unità
 │   ├── exact.rs                                 test che `render` e `check` dicano ciò che non è disegnato esattamente e che `--exact` rifiuti
