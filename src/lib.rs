@@ -12,8 +12,10 @@
 pub use eh3d_gui_kit::{browse, shot, viewport};
 pub mod align;
 pub mod compose;
+pub mod diff;
 pub mod draw;
 pub mod eh3dfile;
+pub mod function;
 pub mod gap;
 #[cfg(feature = "gui")]
 pub mod gui;

@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-gerberview`) with 263 tests that run on a computer: draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up. It has a window (built with `--features gui`) that shows the layers one over the other with zoom and panning, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-gerberview`) with 278 tests that run on a computer: draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up. It has a window (built with `--features gui`) that shows the layers one over the other with zoom and panning, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.0` |
 | Maturity | Functional |
-| Tests | 263 |
+| Tests | 278 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -52,7 +52,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | draws Gerber layers and drill files as an SVG picture, measures tracks and gaps and checks that the layers line up; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-gerberview` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 263 tests pass (`cargo test`), with normal cases, edge cases and damaged input. |
+| Tests | 🟡 | 278 tests pass (`cargo test`), with normal cases, edge cases and damaged input. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): add or drop several layers and drill files, show or hide each, zoom and pan, measure, check the alignment, export the picture as SVG; its logic is tested, but it has not been looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -98,7 +98,7 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 
 **The project of the suite.** A `.eh3d` file holds one branch for each program. `project info FILE.eh3d` shows the job (the layers of the branch `manufacturing/`, which is a `.eh3dproj` package) and the picture kept in the project, and `project render FILE.eh3d` draws the layers of the job and keeps the picture in the branch `gerberviewer/`, with a copy of the layers it was made from and the content of the branch they came from. No other branch changes. When the job changes afterwards, `project info` says that the picture is out of date and ends with 1.
 
-In the window, each layer has its own opacity and a place in the stack, a layer that is hidden or almost invisible is warned, the ruler takes two clicks on the selected layer and measures from the pad or vertex it catches (mm, inches or mils), a dropped `.cfg` file gives the settings, and a dropped `.eh3d` file opens the layers of its job so that the picture can be saved back to the project. The window fills every region, a cut pour of thousands of corners included, up to the work of `window_fill_max_work`; past it a region is drawn as an outline and the layer says so. With the ruler on, the point a click would catch is ringed, the measure follows the pointer until the second click and shows its length, the pads and tracks it caught are painted in the colour of the accent, and Esc or a right click forgets it.
+In the window, each layer has its own opacity and a place in the stack, a layer that is hidden or almost invisible is warned, the ruler takes two clicks on the selected layer and measures from the pad or vertex it catches (mm, inches or mils), a dropped `.cfg` file gives the settings, and a dropped `.eh3d` file opens the layers of its job so that the picture can be saved back to the project. The window fills every region, a cut pour of thousands of corners included, up to the work of `window_fill_max_work`; past it a region is drawn as an outline and the layer says so. With the ruler on, the point a click would catch is ringed, the measure follows the pointer until the second click and shows its length, the pads and tracks it caught are painted in the colour of the accent, and Esc or a right click forgets it. The window compares the selected layer with a newer file (`Compare with...`): what stays is grey, what was removed red and what was added green, with both areas; it also lets a person say what a layer is (top, bottom or inner copper, mask, legend, paste, outline) when its file does not or says it wrong. The commands `diff` and `--function` do the same; the areas are as exact as the pixel used, and nobody has looked at this drawing on a screen.
 
 ## 🔌 Interfaces
 
@@ -113,6 +113,7 @@ eh3d-gerberview measure LAYER
 eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
 eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
 eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]
 eh3d-gerberview project info FILE.eh3d
 eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
 eh3d-gerberview [gui] [LAYER...]
@@ -140,7 +141,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 263 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 278 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -164,8 +165,10 @@ EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 a part of the logic
 │   ├── cli_args.rs                              the arguments of the command line, the same file in every small utility
+│   ├── diff.rs                                  what two revisions of a layer add and remove
 │   ├── draw.rs                                  what the window draws: the shapes and the triangles of the regions
 │   ├── eh3dfile.rs                              the .eh3d project: the job in, the picture in its own branch, out of date told
+│   ├── function.rs                              the function of a layer chosen by hand
 │   ├── gap.rs                                   the exact gap between two objects of any kind, and between two layers
 │   ├── gui.rs                                   the window (egui, with the gui feature): draws the state and passes on what the person does
 │   ├── lang.rs                                  the words of the window in the eight languages
@@ -183,6 +186,7 @@ EH3D-GERBERVIEWER/
 ├── tests/
 │   ├── fuzz.rs                                  fuzz tests with a fixed seed: damaged files, cuts and odd numbers
 │   ├── golden.rs                                tests of the output of the commands on the example files, worked out by hand
+│   ├── revisions.rs                             tests of the comparison of revisions and of the chosen function
 │   ├── viewer.rs                                tests of the library and the command line
 │   ├── window_cli.rs                            tests that a build without the gui feature stays a command line
 │   ├── gap.rs                                   tests of the gap: formulas, touching, order and the command

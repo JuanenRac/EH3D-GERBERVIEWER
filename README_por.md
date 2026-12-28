@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 263 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
+**Verificação de honestidade - o que funciona hoje:** uma biblioteca Rust e um programa de linha de comandos (`eh3d-gerberview`) com 278 testes que correm num computador: desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham. Tem uma janela (compilada com `--features gui`) que mostra as camadas umas sobre as outras com zoom e deslocamento, mas que ainda não foi vista num ecrã; não foi experimentado numa máquina e não foi verificado com uma coleção de ficheiros reais.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versão | `0.2.0` |
 | Maturidade | Funcional |
-| Testes | 263 |
+| Testes | 278 |
 | Tecnologias | Rust |
 | Em hardware real | Não experimentado: nada disto correu numa máquina |
 
@@ -52,7 +52,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 |---|---|---|
 | Núcleo | 🟡 | desenha camadas Gerber e ficheiros de furação como imagem SVG, mede pistas e folgas e verifica se as camadas se alinham; testado num computador com entradas normais e danificadas, não com uma coleção de ficheiros reais. |
 | Linha de comandos | 🟡 | `eh3d-gerberview` executa as mesmas funções da biblioteca e imprime o resultado; cada erro volta como mensagem e código de saída diferente de zero. |
-| Testes | 🟡 | 263 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
+| Testes | 🟡 | 278 testes passam (`cargo test`), com casos normais, casos-limite e entradas danificadas. |
 | Segurança | 🟡 | Rust seguro e simples (`forbid(unsafe_code)`): nada entra em pânico com os ficheiros recebidos e um valor mau é um erro com o seu motivo; sem revisão independente. |
 | Janela | 🟠 | Escrita (egui, `--features gui`): adicionar ou largar várias camadas e ficheiros de furação, mostrar ou ocultar cada uma, zoom e deslocamento, medir, verificar o alinhamento, exportar a imagem em SVG; a sua lógica está testada, mas ainda não foi vista num ecrã. |
 | Hardware real | 🔴 | Não experimentado: nada disto foi executado numa máquina. |
@@ -98,7 +98,7 @@ Como as partes deste repositório se encaixam: quem o usa, o que contém e de qu
 
 **O projeto da suite.** Um ficheiro `.eh3d` tem um ramo por programa. `project info FICHEIRO.eh3d` mostra o trabalho (as camadas do ramo `manufacturing/`, um pacote `.eh3dproj`) e a imagem guardada no projeto, e `project render FICHEIRO.eh3d` desenha as camadas do trabalho e guarda a imagem no ramo `gerberviewer/`, com uma cópia das camadas usadas e o conteúdo do ramo de onde vêm. Nenhum outro ramo muda. Se o trabalho mudar depois, `project info` avisa que a imagem está desatualizada e termina com 1.
 
-Na janela, cada camada tem a sua opacidade e o seu lugar na pilha, uma camada tapada ou quase invisível é avisada, a régua toma dois cliques na camada escolhida e mede a partir do pad ou vértice apanhado (mm, polegadas ou mils), um ficheiro `.cfg` largado dá as definições e um `.eh3d` largado abre as camadas do seu trabalho para guardar a imagem no projeto. A janela preenche todas as regiões, incluindo um plano de cobre cortado com milhares de vértices, até ao trabalho de `window_fill_max_work`; para além disso, uma região é desenhada como contorno e a camada di-lo. Com a régua ativa, o ponto que um clique apanharia é rodeado, a medida segue o ponteiro até ao segundo clique e mostra o seu comprimento, os pads e pistas apanhados são pintados na cor de destaque, e Esc ou um clique direito apaga-a.
+Na janela, cada camada tem a sua opacidade e o seu lugar na pilha, uma camada tapada ou quase invisível é avisada, a régua toma dois cliques na camada escolhida e mede a partir do pad ou vértice apanhado (mm, polegadas ou mils), um ficheiro `.cfg` largado dá as definições e um `.eh3d` largado abre as camadas do seu trabalho para guardar a imagem no projeto. A janela preenche todas as regiões, incluindo um plano de cobre cortado com milhares de vértices, até ao trabalho de `window_fill_max_work`; para além disso, uma região é desenhada como contorno e a camada di-lo. Com a régua ativa, o ponto que um clique apanharia é rodeado, a medida segue o ponteiro até ao segundo clique e mostra o seu comprimento, os pads e pistas apanhados são pintados na cor de destaque, e Esc ou um clique direito apaga-a. A janela compara a camada selecionada com um ficheiro mais recente (`Comparar com...`): o que se mantém fica cinzento, o removido vermelho e o acrescentado verde, com as duas áreas; permite ainda dizer o que é uma camada (cobre superior, inferior ou interior, máscara, serigrafia, pasta, contorno) quando o ficheiro não o diz ou diz mal. Os comandos `diff` e `--function` fazem o mesmo; as áreas são tão exatas quanto o píxel usado, e ninguém viu este desenho num ecrã.
 
 ## 🔌 Interfaces
 
@@ -113,6 +113,7 @@ eh3d-gerberview measure LAYER
 eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
 eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
 eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]
 eh3d-gerberview project info FILE.eh3d
 eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
 eh3d-gerberview [gui] [LAYER...]
@@ -140,7 +141,7 @@ Para tirar uma captura da janela sem a abrir à mão, execute-o com `--shot FICH
 
 ## 🧪 Testes
 
-O conjunto tem 263 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
+O conjunto tem 278 testes (`cargo test`, executados em Windows e Linux no CI). Verificam os casos normais, os casos-limite e as entradas danificadas: ficheiros vazios, lixo e ficheiros cortados nunca provocam pânico. O CI executa ainda `cargo fmt --check`, `cargo clippy` com avisos como erros e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilação e publicação
 
@@ -164,8 +165,10 @@ EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 uma parte da lógica
 │   ├── cli_args.rs                              os argumentos da linha de comandos, o mesmo ficheiro em cada utilitário pequeno
+│   ├── diff.rs                                  o que duas revisões de uma camada acrescentam e removem
 │   ├── draw.rs                                  o que a janela desenha: as formas e os triângulos das regiões
 │   ├── eh3dfile.rs                              o projeto .eh3d: entra o trabalho, a imagem fica no seu ramo e avisa se fica desatualizada
+│   ├── function.rs                              a função de uma camada escolhida à mão
 │   ├── gap.rs                                   a separação exata entre dois objetos de qualquer tipo, e entre duas camadas
 │   ├── gui.rs                                   a janela (egui, com a funcionalidade gui): desenha o estado e transmite o que a pessoa faz
 │   ├── lang.rs                                  as palavras da janela nos oito idiomas
@@ -183,6 +186,7 @@ EH3D-GERBERVIEWER/
 ├── tests/
 │   ├── fuzz.rs                                  testes com semente fixa: ficheiros danificados, cortes e números estranhos
 │   ├── golden.rs                                testes da saída dos comandos com os ficheiros de exemplo, calculada à mão
+│   ├── revisions.rs                             testes da comparação de revisões e da função escolhida
 │   ├── viewer.rs                                testes da biblioteca e da linha de comandos
 │   ├── window_cli.rs                            testes de que uma compilação sem a funcionalidade gui continua a ser só linha de comandos
 │   ├── gap.rs                                   testes da separação: fórmulas, contacto, ordem e o comando

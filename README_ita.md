@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-gerberview`) con 263 test eseguiti su un computer: disegna livelli Gerber e file di foratura come immagine SVG, misura piste e distanze e verifica che i livelli siano allineati. Ha una finestra (compilata con `--features gui`) che mostra i livelli uno sopra l'altro con zoom e spostamento, ma che non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
+**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-gerberview`) con 278 test eseguiti su un computer: disegna livelli Gerber e file di foratura come immagine SVG, misura piste e distanze e verifica che i livelli siano allineati. Ha una finestra (compilata con `--features gui`) che mostra i livelli uno sopra l'altro con zoom e spostamento, ma che non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.2.0` |
 | Maturità | Funzionale |
-| Test | 263 |
+| Test | 278 |
 | Stack tecnologico | Rust |
 | Su hardware reale | Non provato: nulla di questo ha girato su una macchina |
 
@@ -52,7 +52,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 |---|---|---|
 | Nucleo | 🟡 | disegna livelli Gerber e file di foratura come immagine SVG, misura piste e distanze e verifica che i livelli siano allineati; provato su un computer con input normali e danneggiati, non con una raccolta di file reali. |
 | Riga di comando | 🟡 | `eh3d-gerberview` esegue le stesse funzioni della libreria e stampa il risultato; ogni errore torna come messaggio e codice di uscita diverso da zero. |
-| Test | 🟡 | 263 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. |
+| Test | 🟡 | 278 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. |
 | Sicurezza | 🟡 | Rust sicuro e semplice (`forbid(unsafe_code)`): nulla va in panico con i file ricevuti e un valore errato è un errore con il suo motivo; nessuna revisione indipendente. |
 | Finestra | 🟠 | Scritta (egui, `--features gui`): aggiungere o trascinare più livelli e file di foratura, mostrare o nascondere ciascuno, zoom e spostamento, misurare, controllare l'allineamento, esportare l'immagine in SVG; la sua logica è testata, ma non è ancora stata vista su uno schermo. |
 | Hardware reale | 🔴 | Non provato: nulla di questo è stato eseguito su una macchina. |
@@ -98,7 +98,7 @@ Come si incastrano le parti di questo repository: chi lo usa, cosa contiene e da
 
 **Il progetto della suite.** Un file `.eh3d` ha un ramo per ogni programma. `project info FILE.eh3d` mostra il lavoro (i livelli del ramo `manufacturing/`, un pacchetto `.eh3dproj`) e l'immagine tenuta nel progetto, e `project render FILE.eh3d` disegna i livelli del lavoro e tiene l'immagine nel ramo `gerberviewer/`, con una copia dei livelli usati e il contenuto del ramo da cui vengono. Nessun altro ramo cambia. Se poi il lavoro cambia, `project info` avvisa che l'immagine è superata e termina con 1.
 
-Nella finestra ogni livello ha la sua opacità e il suo posto nella pila, un livello coperto o quasi invisibile è segnalato, il righello prende due clic sul livello scelto e misura dal pad o vertice agganciato (mm, pollici o mil), un file `.cfg` trascinato dà le impostazioni e un `.eh3d` trascinato apre i livelli del suo lavoro per salvare l'immagine nel progetto. La finestra riempie tutte le regioni, compreso un piano di rame tagliato con migliaia di vertici, fino al lavoro di `window_fill_max_work`; oltre, una regione è disegnata come contorno e il livello lo dice. Con il righello attivo, il punto che un clic aggancerebbe è cerchiato, la misura segue il puntatore fino al secondo clic e mostra la sua lunghezza, i pad e le piste agganciati sono dipinti nel colore di accento, ed Esc o un clic destro la cancella.
+Nella finestra ogni livello ha la sua opacità e il suo posto nella pila, un livello coperto o quasi invisibile è segnalato, il righello prende due clic sul livello scelto e misura dal pad o vertice agganciato (mm, pollici o mil), un file `.cfg` trascinato dà le impostazioni e un `.eh3d` trascinato apre i livelli del suo lavoro per salvare l'immagine nel progetto. La finestra riempie tutte le regioni, compreso un piano di rame tagliato con migliaia di vertici, fino al lavoro di `window_fill_max_work`; oltre, una regione è disegnata come contorno e il livello lo dice. Con il righello attivo, il punto che un clic aggancerebbe è cerchiato, la misura segue il puntatore fino al secondo clic e mostra la sua lunghezza, i pad e le piste agganciati sono dipinti nel colore di accento, ed Esc o un clic destro la cancella. La finestra confronta il livello scelto con un file più nuovo (`Confronta con...`): ciò che resta è grigio, ciò che è stato tolto rosso e ciò che è stato aggiunto verde, con le due aree; permette anche di dire che cos'è un livello (rame superiore, inferiore o interno, solder mask, serigrafia, pasta, contorno) quando il file non lo dice o lo dice male. I comandi `diff` e `--function` fanno lo stesso; le aree sono esatte quanto il pixel usato, e nessuno ha guardato questo disegno su uno schermo.
 
 ## 🔌 Interfacce
 
@@ -113,6 +113,7 @@ eh3d-gerberview measure LAYER
 eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
 eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
 eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]
 eh3d-gerberview project info FILE.eh3d
 eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
 eh3d-gerberview [gui] [LAYER...]
@@ -140,7 +141,7 @@ Per fare un'immagine della finestra senza aprirla a mano, eseguila con `--shot F
 
 ## 🧪 Test
 
-La suite ha 263 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
+La suite ha 278 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilazione e rilascio
 
@@ -164,8 +165,10 @@ EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 una parte della logica
 │   ├── cli_args.rs                              gli argomenti della riga di comando, lo stesso file in ogni piccola utilità
+│   ├── diff.rs                                  ciò che due revisioni di un livello aggiungono e tolgono
 │   ├── draw.rs                                  ciò che disegna la finestra: le forme e i triangoli delle regioni
 │   ├── eh3dfile.rs                              il progetto .eh3d: entra il lavoro, l'immagine nel suo ramo, il superato è segnalato
+│   ├── function.rs                              la funzione di un livello scelta a mano
 │   ├── gap.rs                                   la distanza esatta tra due oggetti di qualsiasi tipo e tra due livelli
 │   ├── gui.rs                                   la finestra (egui, con la funzione gui): disegna lo stato e inoltra ciò che fa la persona
 │   ├── lang.rs                                  le parole della finestra nelle otto lingue
@@ -183,6 +186,7 @@ EH3D-GERBERVIEWER/
 ├── tests/
 │   ├── fuzz.rs                                  test con seme fisso: file danneggiati, tagli e numeri strani
 │   ├── golden.rs                                test dell'output dei comandi sui file di esempio, calcolato a mano
+│   ├── revisions.rs                             test del confronto tra revisioni e della funzione scelta
 │   ├── viewer.rs                                test della libreria e della riga di comando
 │   ├── window_cli.rs                            test che una compilazione senza la funzione gui resti una riga di comando
 │   ├── gap.rs                                   test della distanza: formule, contatto, ordine e il comando

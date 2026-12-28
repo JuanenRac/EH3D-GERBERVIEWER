@@ -56,6 +56,19 @@
           }
         },
         {
+          "name": "diff.rs",
+          "desc": {
+            "en": "what two revisions of a layer add and remove",
+            "es": "lo que dos revisiones de una capa añaden y quitan",
+            "de": "was zwei Revisionen einer Ebene hinzufügen und entfernen",
+            "fr": "ce que deux révisions d'une couche ajoutent et retirent",
+            "it": "ciò che due revisioni di un livello aggiungono e tolgono",
+            "ja": "レイヤーの 2 つのリビジョンの追加と削除",
+            "zh": "图层两个版本之间的新增与删除",
+            "pt": "o que duas revisões de uma camada acrescentam e removem"
+          }
+        },
+        {
           "name": "draw.rs",
           "desc": {
             "en": "what the window draws: the shapes and the triangles of the regions",
@@ -79,6 +92,19 @@
             "ja": ".eh3d プロジェクト：ジョブを読み、画像は自分のブランチに保存し、古さを知らせる",
             "zh": ".eh3d 项目：读入作业，图片存入自己的分支，过期时提示",
             "pt": "o projeto .eh3d: entra o trabalho, a imagem fica no seu ramo e avisa se fica desatualizada"
+          }
+        },
+        {
+          "name": "function.rs",
+          "desc": {
+            "en": "the function of a layer chosen by hand",
+            "es": "la función de una capa elegida a mano",
+            "de": "die von Hand gewählte Funktion einer Ebene",
+            "fr": "la fonction d'une couche choisie à la main",
+            "it": "la funzione di un livello scelta a mano",
+            "ja": "手で指定するレイヤーの機能",
+            "zh": "手动指定的图层功能",
+            "pt": "a função de uma camada escolhida à mão"
           }
         },
         {
@@ -294,6 +320,19 @@
             "ja": "サンプルファイルに対するコマンド出力を手計算で求めたテスト",
             "zh": "示例文件上各命令输出的测试，结果为手工算出",
             "pt": "testes da saída dos comandos com os ficheiros de exemplo, calculada à mão"
+          }
+        },
+        {
+          "name": "revisions.rs",
+          "desc": {
+            "en": "tests of the comparison of revisions and of the chosen function",
+            "es": "pruebas de la comparación de revisiones y de la función elegida",
+            "de": "Tests des Revisionsvergleichs und der gewählten Funktion",
+            "fr": "tests de la comparaison des révisions et de la fonction choisie",
+            "it": "test del confronto tra revisioni e della funzione scelta",
+            "ja": "リビジョン比較と機能指定のテスト",
+            "zh": "版本比较与功能指定的测试",
+            "pt": "testes da comparação de revisões e da função escolhida"
           }
         },
         {

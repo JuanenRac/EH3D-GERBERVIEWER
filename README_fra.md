@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-gerberview`) avec 263 tests exécutés sur un ordinateur : dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent. Il a une fenêtre (compilée avec `--features gui`) qui montre les couches l'une sur l'autre avec zoom et déplacement, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
+**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-gerberview`) avec 278 tests exécutés sur un ordinateur : dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent. Il a une fenêtre (compilée avec `--features gui`) qui montre les couches l'une sur l'autre avec zoom et déplacement, mais qui n'a pas encore été vue sur un écran ; il n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.2.0` |
 | Maturité | Fonctionnel |
-| Tests | 263 |
+| Tests | 278 |
 | Pile technique | Rust |
 | Sur du matériel réel | Non essayé : rien ici n'a fonctionné sur une machine |
 
@@ -52,7 +52,7 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 |---|---|---|
 | Cœur | 🟡 | dessine des couches Gerber et des fichiers de perçage en image SVG, mesure pistes et espaces et vérifie que les couches s'alignent ; testé sur un ordinateur avec des entrées normales et abîmées, pas avec une collection de fichiers réels. |
 | Ligne de commande | 🟡 | `eh3d-gerberview` exécute les mêmes fonctions que la bibliothèque et affiche le résultat ; chaque erreur revient sous forme de message et de code de sortie non nul. |
-| Tests | 🟡 | 263 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. |
+| Tests | 🟡 | 278 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. |
 | Sécurité | 🟡 | Rust sûr et simple (`forbid(unsafe_code)`) : rien ne panique sur les fichiers reçus et une mauvaise valeur est une erreur avec sa raison ; pas de revue indépendante. |
 | Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ajouter ou déposer plusieurs couches et fichiers de perçage, afficher ou masquer chacune, zoom et déplacement, mesurer, vérifier l'alignement, exporter l'image en SVG ; sa logique est testée, mais elle n'a pas encore été vue sur un écran. |
 | Matériel réel | 🔴 | Non essayé : rien ici n'a été exécuté sur une machine. |
@@ -98,7 +98,7 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
 
 **Le projet de la suite.** Un fichier `.eh3d` contient une branche par programme. `project info FICHIER.eh3d` montre le travail (les couches de la branche `manufacturing/`, un paquet `.eh3dproj`) et l'image gardée dans le projet, et `project render FICHIER.eh3d` dessine les couches du travail et garde l'image dans la branche `gerberviewer/`, avec une copie des couches utilisées et le contenu de la branche d'où elles viennent. Aucune autre branche ne change. Si le travail change ensuite, `project info` signale que l'image est périmée et se termine avec 1.
 
-Dans la fenêtre, chaque couche a sa propre opacité et sa place dans la pile, une couche cachée ou presque invisible est signalée, la règle prend deux clics sur la couche choisie et mesure depuis la pastille ou le sommet accroché (mm, pouces ou mils), un fichier `.cfg` déposé donne les réglages, et un `.eh3d` déposé ouvre les couches de son travail pour enregistrer l'image dans le projet. La fenêtre remplit toutes les régions, y compris un plan de cuivre découpé de milliers de sommets, dans la limite du travail de `window_fill_max_work` ; au-delà, une région est dessinée en contour et la couche le dit. Quand la règle est active, le point qu'un clic accrocherait est entouré, la mesure suit le pointeur jusqu'au second clic et affiche sa longueur, les pastilles et pistes accrochées sont peintes dans la couleur d'accent, et Échap ou un clic droit l'efface.
+Dans la fenêtre, chaque couche a sa propre opacité et sa place dans la pile, une couche cachée ou presque invisible est signalée, la règle prend deux clics sur la couche choisie et mesure depuis la pastille ou le sommet accroché (mm, pouces ou mils), un fichier `.cfg` déposé donne les réglages, et un `.eh3d` déposé ouvre les couches de son travail pour enregistrer l'image dans le projet. La fenêtre remplit toutes les régions, y compris un plan de cuivre découpé de milliers de sommets, dans la limite du travail de `window_fill_max_work` ; au-delà, une région est dessinée en contour et la couche le dit. Quand la règle est active, le point qu'un clic accrocherait est entouré, la mesure suit le pointeur jusqu'au second clic et affiche sa longueur, les pastilles et pistes accrochées sont peintes dans la couleur d'accent, et Échap ou un clic droit l'efface. La fenêtre compare la couche choisie avec un fichier plus récent (`Comparer avec...`) : ce qui reste est gris, ce qui a été retiré rouge et ce qui a été ajouté vert, avec les deux surfaces ; elle permet aussi de dire ce qu'est une couche (cuivre dessus, dessous ou interne, vernis, sérigraphie, pâte, contour) quand son fichier ne le dit pas ou le dit mal. Les commandes `diff` et `--function` font de même ; les surfaces sont aussi exactes que le pixel utilisé, et personne n'a regardé ce dessin sur un écran.
 
 ## 🔌 Interfaces
 
@@ -113,6 +113,7 @@ eh3d-gerberview measure LAYER
 eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
 eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
 eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]
 eh3d-gerberview project info FILE.eh3d
 eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
 eh3d-gerberview [gui] [LAYER...]
@@ -140,7 +141,7 @@ Pour prendre une capture de la fenêtre sans l'ouvrir à la main, lancez-la avec
 
 ## 🧪 Tests
 
-La suite compte 263 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
+La suite compte 278 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilation et publication
 
@@ -164,8 +165,10 @@ EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 une partie de la logique
 │   ├── cli_args.rs                              les arguments de la ligne de commande, le même fichier dans chaque petit utilitaire
+│   ├── diff.rs                                  ce que deux révisions d'une couche ajoutent et retirent
 │   ├── draw.rs                                  ce que dessine la fenêtre : les formes et les triangles des régions
 │   ├── eh3dfile.rs                              le projet .eh3d : le travail entre, l'image va dans sa branche, le périmé est signalé
+│   ├── function.rs                              la fonction d'une couche choisie à la main
 │   ├── gap.rs                                   l'écart exact entre deux objets de tout type, et entre deux couches
 │   ├── gui.rs                                   la fenêtre (egui, avec la fonctionnalité gui) : dessine l'état et transmet ce que fait la personne
 │   ├── lang.rs                                  les mots de la fenêtre dans les huit langues
@@ -183,6 +186,7 @@ EH3D-GERBERVIEWER/
 ├── tests/
 │   ├── fuzz.rs                                  tests à graine fixe : fichiers abîmés, coupures et nombres étranges
 │   ├── golden.rs                                tests de la sortie des commandes sur les fichiers d'exemple, calculée à la main
+│   ├── revisions.rs                             tests de la comparaison des révisions et de la fonction choisie
 │   ├── viewer.rs                                tests de la bibliothèque et de la ligne de commande
 │   ├── window_cli.rs                            tests qu'une compilation sans la fonctionnalité gui reste une ligne de commande
 │   ├── gap.rs                                   tests de l'écart : formules, contact, ordre et la commande
