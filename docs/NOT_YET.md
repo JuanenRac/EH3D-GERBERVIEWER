@@ -8,3 +8,5 @@ Good ideas that are not in the current version. Writing them here keeps anybody 
 | The exact gap between every kind of shape in `measure` | The command `gap` does it between two layers, but `measure` keeps the numbers it gave so that its output does not change | a change in the output of `measure` is accepted |
 | Real boards | No collection of real files has been used; the tests read the public example files | a person gives boards to compare with |
 | Writing a layer | The program is a viewer; writing a file for a maker would need the format checked against the maker | a person asks for a file to be written |
+| Keeping the function chosen by hand | The choice lasts while the window is open; a place to keep it (the settings or the project) is not decided | a person has to choose the same function again and again |
+| Comparing two whole jobs at once | The comparison is of one layer with one file; pairing the files of two revisions of a board needs a rule for their names | real revisions of a board are given to try it with |
