@@ -87,6 +87,9 @@ pub enum Msg {
     FnLegend,
     FnPaste,
     FnOutline,
+    FunctionDropped,
+    FunctionsDamaged,
+    FunctionNotKept,
     Compare,
     CompareTitle,
     CompareClose,
@@ -96,7 +99,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 83] = [
+    pub const ALL: [Msg; 86] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -174,6 +177,9 @@ impl Msg {
         Msg::FnLegend,
         Msg::FnPaste,
         Msg::FnOutline,
+        Msg::FunctionDropped,
+        Msg::FunctionsDamaged,
+        Msg::FunctionNotKept,
         Msg::Compare,
         Msg::CompareTitle,
         Msg::CompareClose,
@@ -954,6 +960,36 @@ impl Msg {
                 "基板外形",
                 "板框",
                 "Contorno da placa",
+            ],
+            Msg::FunctionDropped => [
+                "The function chosen before for {0} is no longer applied: the file now says something else",
+                "La función elegida antes para {0} ya no se aplica: el archivo dice ahora otra cosa",
+                "Die früher für {0} gewählte Funktion gilt nicht mehr: die Datei sagt jetzt etwas anderes",
+                "La fonction choisie auparavant pour {0} n'est plus appliquée : le fichier dit maintenant autre chose",
+                "La funzione scelta prima per {0} non è più applicata: il file ora dice altro",
+                "{0} に以前選んだ機能は適用されません。ファイルの内容が変わっています",
+                "之前为 {0} 选择的功能不再应用：文件现在的说明不同",
+                "A função escolhida antes para {0} já não se aplica: o ficheiro diz agora outra coisa",
+            ],
+            Msg::FunctionsDamaged => [
+                "The remembered layer functions cannot be read: each layer is as its file says",
+                "No se pueden leer las funciones de capa guardadas: cada capa queda como dice su archivo",
+                "Die gemerkten Lagenfunktionen können nicht gelesen werden: jede Lage ist so, wie ihre Datei sagt",
+                "Les fonctions de couche mémorisées sont illisibles : chaque couche reste comme le dit son fichier",
+                "Impossibile leggere le funzioni di strato memorizzate: ogni strato resta come dice il suo file",
+                "保存されたレイヤー機能を読み込めません。各レイヤーはファイルの指定どおりです",
+                "无法读取已保存的图层功能：各图层按其文件说明处理",
+                "Não é possível ler as funções de camada guardadas: cada camada fica como diz o seu ficheiro",
+            ],
+            Msg::FunctionNotKept => [
+                "The choice could not be remembered: {0}",
+                "No se ha podido guardar la elección: {0}",
+                "Die Wahl konnte nicht gespeichert werden: {0}",
+                "Le choix n'a pas pu être mémorisé : {0}",
+                "Impossibile memorizzare la scelta: {0}",
+                "選択を保存できませんでした: {0}",
+                "无法保存该选择：{0}",
+                "Não foi possível guardar a escolha: {0}",
             ],
             Msg::Compare => [
                 "Compare with...",

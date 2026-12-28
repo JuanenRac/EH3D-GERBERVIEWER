@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-gerberview`) con 278 pruebas que se ejecutan en un ordenador: dibuja capas Gerber y archivos de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan. Tiene una ventana (se compila con `--features gui`) que muestra las capas una sobre otra con zoom y desplazamiento, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de archivos reales.
+**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-gerberview`) con 286 pruebas que se ejecutan en un ordenador: dibuja capas Gerber y archivos de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan. Tiene una ventana (se compila con `--features gui`) que muestra las capas una sobre otra con zoom y desplazamiento, pero esa ventana todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de archivos reales.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versión | `0.2.0` |
 | Madurez | Funcional |
-| Pruebas | 278 |
+| Pruebas | 286 |
 | Pila tecnológica | Rust |
 | En hardware real | No probado: nada de esto se ha ejecutado en una máquina |
 
@@ -52,7 +52,7 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 |---|---|---|
 | Núcleo | 🟡 | dibuja capas Gerber y archivos de taladrado como una imagen SVG, mide pistas y huecos y comprueba que las capas encajan; probado en un ordenador con entradas normales y dañadas, no con una colección de archivos reales. |
 | Línea de comandos | 🟡 | `eh3d-gerberview` ejecuta las mismas funciones que la biblioteca e imprime el resultado; cada error vuelve como mensaje y un código de salida distinto de cero. |
-| Pruebas | 🟡 | 278 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. |
+| Pruebas | 🟡 | 286 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. |
 | Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los archivos recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
 | Ventana | 🟠 | Escrita (egui, `--features gui`): añadir o soltar varias capas y archivos de taladros, mostrar u ocultar cada una, zoom y desplazamiento, medir, comprobar la alineación, exportar la imagen en SVG; su lógica está probada, pero todavía no se ha visto en una pantalla. |
 | Hardware real | 🔴 | No probado: nada de esto se ha ejecutado en una máquina. |
@@ -98,7 +98,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 
 **El proyecto de la suite.** Un archivo `.eh3d` tiene una rama por programa. `project info ARCHIVO.eh3d` muestra el trabajo (las capas de la rama `manufacturing/`, que es un paquete `.eh3dproj`) y la imagen guardada en el proyecto, y `project render ARCHIVO.eh3d` dibuja las capas del trabajo y guarda la imagen en la rama `gerberviewer/`, con una copia de las capas de las que sale y el contenido de la rama de la que vienen. Ninguna otra rama cambia. Si el trabajo cambia después, `project info` avisa de que la imagen está desactualizada y termina con 1.
 
-En la ventana, cada capa tiene su propia opacidad y su sitio en la pila, se avisa de la capa tapada o casi invisible, la regla toma dos clics sobre la capa elegida y mide desde el pad o vértice que atrapa (mm, pulgadas o milésimas), un archivo `.cfg` soltado da los ajustes y un `.eh3d` soltado abre las capas de su trabajo para guardar la imagen en el proyecto. La ventana rellena todas las regiones, incluido un plano recortado de miles de vértices, hasta el trabajo de `window_fill_max_work`; a partir de ahí la región se dibuja como contorno y la capa lo dice. Con la regla activada, se rodea el punto que atraparía un clic, la medida sigue al puntero hasta el segundo clic y muestra su longitud, los pads y pistas atrapados se pintan en el color de acento, y Esc o un clic derecho la borran. La ventana compara la capa elegida con un archivo más nuevo (`Comparar con...`): lo que sigue se ve gris, lo quitado rojo y lo añadido verde, con las dos áreas; también permite decir qué es una capa (cobre superior, inferior o interior, máscara, serigrafía, pasta, contorno) cuando su archivo no lo dice o lo dice mal. Los comandos `diff` y `--function` hacen lo mismo; las áreas son tan exactas como el píxel usado, y nadie ha mirado este dibujo en una pantalla.
+En la ventana, cada capa tiene su propia opacidad y su sitio en la pila, se avisa de la capa tapada o casi invisible, la regla toma dos clics sobre la capa elegida y mide desde el pad o vértice que atrapa (mm, pulgadas o milésimas), un archivo `.cfg` soltado da los ajustes y un `.eh3d` soltado abre las capas de su trabajo para guardar la imagen en el proyecto. La ventana rellena todas las regiones, incluido un plano recortado de miles de vértices, hasta el trabajo de `window_fill_max_work`; a partir de ahí la región se dibuja como contorno y la capa lo dice. Con la regla activada, se rodea el punto que atraparía un clic, la medida sigue al puntero hasta el segundo clic y muestra su longitud, los pads y pistas atrapados se pintan en el color de acento, y Esc o un clic derecho la borran. La ventana compara la capa elegida con un archivo más nuevo (`Comparar con...`): lo que sigue se ve gris, lo quitado rojo y lo añadido verde, con las dos áreas; también permite decir qué es una capa (cobre superior, inferior o interior, máscara, serigrafía, pasta, contorno) cuando su archivo no lo dice o lo dice mal. La ventana recuerda la función elegida a mano para cada archivo y la recupera al volver a abrirlo; `Según el archivo` la olvida, un archivo que ahora dice otra cosa se lee como él dice, y un archivo de elecciones dañado no se usa (`gerberview-functions.txt` en la carpeta de ajustes del usuario). Los comandos `diff` y `--function` hacen lo mismo que la ventana, pero los comandos no guardan nada; las áreas son tan exactas como el píxel usado, y nadie ha mirado este dibujo en una pantalla.
 
 ## 🔌 Interfaces
 
@@ -141,7 +141,7 @@ Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot 
 
 ## 🧪 Pruebas
 
-El conjunto tiene 278 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: archivos vacíos, basura y archivos cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
+El conjunto tiene 286 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: archivos vacíos, basura y archivos cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilación y publicación
 
@@ -176,6 +176,7 @@ EH3D-GERBERVIEWER/
 │   ├── lib.rs                                   la biblioteca: lo que usa cada orden
 │   ├── main.rs                                  la línea de comandos
 │   ├── measure.rs                               una parte de la lógica
+│   ├── remember.rs                              las funciones elegidas a mano, guardadas por archivo
 │   ├── ruler.rs                                 la regla: ajuste a vértices y centros de pad, distancia y ángulo
 │   ├── scene.rs                                 una parte de la lógica
 │   ├── settings.rs                              los ajustes del archivo de configuración, con un rango para cada uno
@@ -187,6 +188,7 @@ EH3D-GERBERVIEWER/
 │   ├── fuzz.rs                                  pruebas con semilla fija: archivos dañados, cortes y números raros
 │   ├── golden.rs                                tests de la salida de las órdenes con los archivos de ejemplo, calculada a mano
 │   ├── revisions.rs                             pruebas de la comparación de revisiones y de la función elegida
+│   ├── remember.rs                              pruebas de las funciones de capa guardadas
 │   ├── viewer.rs                                pruebas de la biblioteca y la línea de comandos
 │   ├── window_cli.rs                            pruebas de que una compilación sin la característica gui sigue siendo solo línea de comandos
 │   ├── gap.rs                                   pruebas de la separación: fórmulas, contacto, orden y el comando

@@ -19,6 +19,7 @@ use crate::lang::{fill, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
 use crate::looks_like_drill;
 use crate::measure::{min_clearance, narrowest_track, pad_centres};
+use crate::remember;
 use crate::ruler::{measure_points, Measurement, SnapIndex, SnapKind, Snapped, Unit};
 use crate::scene::{from_excellon, Bounds, Scene, SceneOptions, Shape};
 use crate::settings::Settings;
@@ -285,6 +286,8 @@ pub struct LayerView {
     detected_role: Role,
     /// The function a person chose for the layer.
     pub chosen: Option<Function>,
+    /// The name the choice is remembered under (see [`crate::remember::key_of`]).
+    key: Option<String>,
     pub scene: Scene,
     pub drawing: Drawing,
     pub rgb: (u8, u8, u8),
@@ -568,6 +571,7 @@ pub fn layer_from_bytes(
         role,
         detected_role: role,
         chosen: None,
+        key: None,
         scene,
         drawing,
         rgb,
@@ -653,6 +657,8 @@ pub struct Window {
     pub highlight: Vec<(usize, usize)>,
     /// The comparison that is shown in place of the layers.
     pub comparison: Option<Comparison>,
+    /// The file where the functions chosen by hand are remembered (see [`crate::remember`]); with none, the default, nothing is read or written.
+    pub memory: Option<PathBuf>,
 }
 
 /// Two revisions compared.
@@ -678,7 +684,32 @@ impl Window {
             ruler: RulerState::default(),
             highlight: Vec::new(),
             comparison: None,
+            memory: None,
         }
+    }
+
+    /// Gives a layer that was just read, kept under `key`, the function that was chosen for it before, if it still makes sense; the answer is what has to be said about it. A choice
+    /// that no longer makes sense is forgotten and the layer stays as its file says.
+    fn recall(&self, layer: &mut LayerView, key: Option<String>) -> Option<Report> {
+        layer.key = key;
+        let (memory, key) = (self.memory.as_deref()?, layer.key.as_deref()?);
+        let Ok(choices) = remember::load(memory) else {
+            return Some(Report::Notice(
+                Msg::FunctionsDamaged.tr(self.lang).to_string(),
+            ));
+        };
+        let choice = choices.into_iter().find(|c| c.key == key)?;
+        if layer.drill || choice.said != remember::said(layer.function.as_deref()) {
+            // a failure to forget it only means that this is said again the next time
+            let _ = remember::store(memory, key, "", None);
+            return Some(Report::Notice(fill(
+                Msg::FunctionDropped.tr(self.lang),
+                &[layer.name.as_str()],
+            )));
+        }
+        layer.chosen = Some(choice.function);
+        layer.role = choice.function.role();
+        None
     }
 
     /// The values typed in the parameters. A value that is not valid says which parameter it is.
@@ -772,6 +803,7 @@ impl Window {
         };
         match read_layer(path, self.lang, arc, self.settings.compose()) {
             Ok(mut layer) => {
+                let told = self.recall(&mut layer, remember::key_of(path, None));
                 self.apply_settings(&mut layer);
                 let b = layer.scene.bounds();
                 self.status = Status::Opened {
@@ -780,7 +812,8 @@ impl Window {
                     width_mm: b.width(),
                     height_mm: b.height(),
                 };
-                let warnings = layer_warnings(&layer, self.lang);
+                let mut warnings = layer_warnings(&layer, self.lang);
+                warnings.splice(0..0, told);
                 self.layers.push(layer);
                 self.selected = Some(self.layers.len() - 1);
                 self.report = warnings;
@@ -805,8 +838,15 @@ impl Window {
         layer.chosen = function;
         layer.role = function.map_or(layer.detected_role, Function::role);
         self.apply_settings(&mut layer);
-        self.layers.insert(index, layer);
         self.report.clear();
+        if let (Some(memory), Some(key)) = (self.memory.as_deref(), layer.key.as_deref()) {
+            let said = remember::said(layer.function.as_deref());
+            if let Err(why) = remember::store(memory, key, &said, function) {
+                let text = fill(Msg::FunctionNotKept.tr(self.lang), &[why.as_str()]);
+                self.report.push(Report::Notice(text));
+            }
+        }
+        self.layers.insert(index, layer);
         true
     }
 
@@ -963,13 +1003,26 @@ impl Window {
                 self.status = Status::Failed(fill(Msg::NothingToDraw.tr(lang), &[name.as_str()]));
                 false
             }
-            Ok((layers, state)) => {
+            Ok((mut layers, state)) => {
+                let mut told: Vec<Report> = Vec::new();
+                for layer in &mut layers {
+                    let inside = layer.job.as_ref().map(|j| j.rel.clone());
+                    let key = remember::key_of(path, inside.as_deref());
+                    if let Some(notice) = self.recall(layer, key) {
+                        // a damaged file of choices is said once, not for every layer
+                        if !told.contains(&notice) {
+                            told.push(notice);
+                        }
+                    }
+                    self.apply_settings(layer);
+                }
                 let count = layers.len();
                 self.layers = layers;
                 self.selected = Some(count - 1);
                 self.project = Some(path.to_path_buf());
                 self.comparison = None;
-                self.report = self.all_warnings();
+                told.extend(self.all_warnings());
+                self.report = told;
                 self.highlight.clear();
                 self.clear_ruler();
                 self.status = if state.out_of_date {

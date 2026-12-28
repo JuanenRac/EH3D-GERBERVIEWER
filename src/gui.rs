@@ -59,8 +59,10 @@ struct App {
 }
 
 impl App {
-    fn new(lang: Lang, initial: Vec<PathBuf>) -> App {
+    /// `memory` is the file of the functions chosen by hand; none for a window that keeps nothing.
+    fn new(lang: Lang, initial: Vec<PathBuf>, memory: Option<PathBuf>) -> App {
         let mut win = Window::new(lang);
+        win.memory = memory;
         let mut fit_pending = false;
         for p in &initial {
             if win.add_layer(p) {
@@ -831,7 +833,8 @@ pub fn run(initial: Vec<PathBuf>, lang: Lang) -> eframe::Result {
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
             apply_theme(&cc.egui_ctx, ShotTheme::Forge);
-            Ok(Box::new(App::new(lang, initial)))
+            let memory = crate::remember::default_path();
+            Ok(Box::new(App::new(lang, initial, memory)))
         }),
     )
 }
@@ -951,7 +954,7 @@ pub fn run_shot(files: Vec<PathBuf>, lang: Lang, request: ShotRequest) -> Result
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
             apply_theme(&cc.egui_ctx, theme);
-            let mut app = App::new(lang, files);
+            let mut app = App::new(lang, files, None);
             app.shot = Some(ShotState {
                 request,
                 frame: 0,

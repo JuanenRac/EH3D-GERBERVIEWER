@@ -7,7 +7,8 @@ All notable changes to this project are documented here.
 ### Added
 
 - **Two revisions of a layer are compared:** the command `diff OLD NEW` says the area removed and added and the box of the changes (`--out` writes an SVG picture; it ends with 1 when they differ), and the window has `Compare with...`, which draws what stays in grey, what was removed in red and what was added in green. Shapes that differ by less than the pixel are never called the same. In the eight languages; the drawing has not been looked at on a screen.
-- **The function of a layer can be chosen by hand:** in the window and with `--function LAYER=FUNCTION` of `render` and `check`; it gives the layer its colour and its role. The choice is not saved.
+- **The function of a layer can be chosen by hand:** in the window and with `--function LAYER=FUNCTION` of `render` and `check`; it gives the layer its colour and its role.
+- **The window remembers the function chosen by hand:** it is kept for each file (for a layer of a project, for the project and the file of the job) in `gerberview-functions.txt` in the settings folder of the user, and comes back when the file is opened again; `As the file says` forgets it. A file that now says another function, or is now a drill file, is read as it says and the window tells it; a damaged file of choices is not used, is told, and is copied to `.bak` before it is written again. The command line does not use it.
 
 ## [0.2.0] - Built against the current shared libraries
 
