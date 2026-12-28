@@ -6,7 +6,7 @@ EH3D-GERBERVIEWER is a working program on a computer: a library (`eh3d_gerbervie
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 50 requirements: 39 implemented, 9 prototype, 2 planned and 0 validated. By progress: 39 done, 9 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 51 requirements: 39 implemented, 10 prototype, 2 planned and 0 validated. By progress: 39 done, 10 partial, 0 pending and 2 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 
