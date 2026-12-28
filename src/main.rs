@@ -13,7 +13,9 @@ use eh3d_gerberviewer::align::{
     all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
 };
 use eh3d_gerberviewer::compose::{gerber_scene, Compose};
+use eh3d_gerberviewer::diff::{compare, DEFAULT_RESOLUTION_MM};
 use eh3d_gerberviewer::eh3dfile;
+use eh3d_gerberviewer::function::Function;
 use eh3d_gerberviewer::gap::layer_gap;
 use eh3d_gerberviewer::lang::Msg;
 use eh3d_gerberviewer::measure::{min_clearance, min_track_width, pad_centres};
@@ -84,6 +86,7 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
   eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 1 when they do not, or it is inconclusive)
   eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]   distance and angle between two points, caught by the nearest vertex or pad centre
   eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 1 when it is below --min)
+  eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]   what a newer revision of a layer adds and removes (ends with 1 when they differ)
   eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 1)
   eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]   draw the layers of the job and keep the picture in the branch gerberviewer/ of the project
   eh3d-gerberview [gui] [LAYER...]                                       the window (a build with --features gui): with no arguments, or with a single layer, it opens; the commands above never open it
@@ -95,7 +98,10 @@ check ends with 1 for a finding, and also when it finds nothing but could not lo
 compare): that is inconclusive, not a pass; inconclusive_exit_zero = yes in the file of --config ends an inconclusive one with 0, and the output still says it.
 
 Step and repeat blocks are drawn as their copies; clear polarity, block apertures, aperture holes and macro primitives that clear are composed (compose_layers = no lists them
-as not drawn). render, info, measure, check, ruler and gap read the settings of --config FILE (step_repeat_max_commands limits the copies).
+as not drawn). render, info, measure, check, ruler, gap and diff read the settings of --config FILE (step_repeat_max_commands limits the copies).
+
+render and check take --function LAYER=FUNCTION, once for each layer whose file does not say what it is or says it wrong, with LAYER written as in the list of layers and FUNCTION one
+of copper-top, copper-bottom, copper-inner, mask, legend, paste, outline.
 
 Every command also takes --max-bytes N (the largest file read, 268435456 by default; a larger one is refused before it is read) and --arc-tolerance MM (how closely
 arcs are followed, 0.005 by default).
@@ -103,7 +109,7 @@ arcs are followed, 0.005 by default).
 A LAYER is a Gerber file (.gtl .gbl .gts .gbs .gto .gbo .gtp .gbp .gko .gm1 .gbr ...) or a drill file (.drl .ncd .xln .exc).";
 
 /// Every option of a command (the options of the reading are taken before).
-const ALL_OPTIONS: [&str; 8] = [
+const ALL_OPTIONS: [&str; 11] = [
     "--opacity",
     "--margin",
     "--tolerance",
@@ -112,6 +118,9 @@ const ALL_OPTIONS: [&str; 8] = [
     "--snap-tolerance",
     "--config",
     "--min",
+    "--function",
+    "--resolution",
+    "--out",
 ];
 
 /// The settings of the file that `--config` names, or the defaults.
@@ -289,6 +298,33 @@ fn say_notes<'a>(scenes: impl Iterator<Item = (&'a str, &'a Scene)>) -> bool {
     any
 }
 
+/// The values of `--function LAYER=FUNCTION`, taken out of `args`.
+fn functions(args: &mut Vec<String>) -> Result<Vec<(String, Function)>, String> {
+    let mut out: Vec<(String, Function)> = Vec::new();
+    while let Some(v) = cli_args::flag(args, "--function")? {
+        let (layer, word) = v
+            .rsplit_once('=')
+            .ok_or_else(|| format!("--function '{v}' needs LAYER=FUNCTION (see help)"))?;
+        let function = Function::parse(word)
+            .ok_or_else(|| format!("--function: '{word}' is not a function (see help)"))?;
+        if out.iter().any(|(l, _)| l == layer) {
+            return Err(format!("--function: {layer} is named twice (see help)"));
+        }
+        out.push((layer.to_string(), function));
+    }
+    Ok(out)
+}
+
+/// Every layer named by `--function` must be one of the layers of the command.
+fn all_named(chosen: &[(String, Function)], layers: &[String]) -> Result<(), String> {
+    match chosen.iter().find(|(l, _)| !layers.contains(l)) {
+        Some((l, _)) => Err(format!(
+            "--function: {l} is not one of the layers (see help)"
+        )),
+        None => Ok(()),
+    }
+}
+
 /// True when two paths name the same file (once resolved; by their text when one does not exist yet).
 fn same_file(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
@@ -371,15 +407,16 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     // an option of another command is a wrong use, not a layer that cannot be read
     let takes: &[&str] = match cmd.as_str() {
-        "render" => &["--opacity", "--margin", "--exact", "--config"],
-        "check" => &["--tolerance", "--exact", "--config"],
+        "render" => &["--opacity", "--margin", "--exact", "--config", "--function"],
+        "check" => &["--tolerance", "--exact", "--config", "--function"],
+        "diff" => &["--resolution", "--out", "--config"],
         "ruler" => &["--unit", "--snap-tolerance", "--config"],
         "gap" => &["--min", "--config"],
         _ => &["--config"],
     };
     if matches!(
         cmd.as_str(),
-        "render" | "info" | "measure" | "check" | "ruler" | "gap"
+        "render" | "info" | "measure" | "check" | "ruler" | "gap" | "diff"
     ) {
         if let Some(o) = args
             .iter()
@@ -393,13 +430,70 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     let mut configured = None;
     if matches!(
         cmd.as_str(),
-        "render" | "info" | "measure" | "check" | "ruler" | "gap"
+        "render" | "info" | "measure" | "check" | "ruler" | "gap" | "diff"
     ) {
         let settings = settings_of(&mut args)?;
         opts.compose = settings.compose();
         configured = Some(settings);
     }
+    let chosen = functions(&mut args)?;
+    let function_of = |layer: &str| chosen.iter().find(|(l, _)| l == layer).map(|(_, f)| *f);
     match cmd.as_str() {
+        "diff" => {
+            let resolution = flag(&mut args, "--resolution", DEFAULT_RESOLUTION_MM)?;
+            if !(0.001..=10.0).contains(&resolution) {
+                return Err(format!(
+                    "--resolution {resolution} must be from 0.001 to 10 mm"
+                ));
+            }
+            let out = cli_args::flag(&mut args, "--out")?;
+            if args.len() != 2 {
+                return Err("diff needs two layers (usage: diff OLD NEW)".into());
+            }
+            let old = load_drawable(&args[0], &opts)?;
+            let new = load_drawable(&args[1], &opts)?;
+            let lossy = say_notes([(args[0].as_str(), &old), (args[1].as_str(), &new)].into_iter());
+            let d = compare(&old.shapes, &new.shapes, resolution)?;
+            if let Some(out) = out {
+                if is_layer_name(&out)
+                    || Path::new(&out)
+                        .extension()
+                        .is_none_or(|e| !e.eq_ignore_ascii_case("svg"))
+                    || args
+                        .iter()
+                        .any(|p| same_file(Path::new(p), Path::new(&out)))
+                {
+                    return Err(format!(
+                        "diff: {out} must be a new .svg picture, not a layer"
+                    ));
+                }
+                write_atomic(Path::new(&out), &d.svg())?;
+            }
+            println!(
+                "removed: {:.3} mm2, added: {:.3} mm2 (pixel {:.3} mm)",
+                d.removed_mm2(),
+                d.added_mm2(),
+                d.resolution_mm
+            );
+            if let Some((lo, hi)) = d.changed_box() {
+                println!(
+                    "changes between x {:.3} and {:.3} mm, y {:.3} and {:.3} mm",
+                    lo.0, hi.0, lo.1, hi.1
+                );
+            }
+            if !d.is_same() {
+                return Err(if d.removed == 0 && d.added == 0 {
+                    "verification failed: the shapes differ by less than the pixel".into()
+                } else {
+                    "verification failed: the two revisions differ".into()
+                });
+            }
+            if lossy {
+                return Err("verification failed: not conclusive, a layer is not drawn exactly (see the notes above)".into());
+            }
+            println!("no difference");
+            Ok(())
+        }
         "render" => {
             let opacity = flag(&mut args, "--opacity", 0.85)?;
             if opacity > 1.0 {
@@ -426,14 +520,15 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                 ));
             }
             let by_attribute = configured.as_ref().is_none_or(|s| s.colour_by_attribute);
+            all_named(&chosen, &args)?;
             let layers = args
                 .iter()
                 .map(|p| {
                     let scene = load_drawable(p, &opts)?;
-                    let (colour, label) = if by_attribute {
-                        function_look(p, &opts)
-                    } else {
-                        (None, None)
+                    let (colour, label) = match function_of(p) {
+                        Some(f) => (Some(f.colour()), Some(f.code().to_string())),
+                        None if by_attribute => function_look(p, &opts),
+                        None => (None, None),
                     };
                     Ok(Layer {
                         name: label.map_or_else(|| short(p), |l| format!("{} ({l})", short(p))),
@@ -612,10 +707,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             if args.is_empty() {
                 return Err("check needs layers".into());
             }
+            all_named(&chosen, &args)?;
             let scenes = args
                 .iter()
                 .map(|p| {
                     let (scene, drill, role) = load_kind(p, &opts)?;
+                    let role = function_of(p).map_or(role, Function::role);
                     Ok((short(p), drill, scene, role))
                 })
                 .collect::<Result<Vec<_>, String>>()?;

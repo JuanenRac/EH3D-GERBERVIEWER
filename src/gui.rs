@@ -7,6 +7,8 @@
 //! decided there, in code that is tested.
 
 use crate::browse::{self, Browser};
+use crate::diff::Pixel;
+use crate::function::Function;
 use crate::lang::{Lang, Msg};
 use crate::ruler::Unit;
 use crate::shot::{ShotRequest, ShotTheme, PATIENCE_FRAMES};
@@ -39,6 +41,8 @@ struct Dialog {
     browser: Browser,
     /// The name being typed when the window asks for a file to write.
     export: Option<String>,
+    /// The file picked is the newer revision of the selected layer.
+    compare: bool,
 }
 
 struct App {
@@ -50,6 +54,8 @@ struct App {
     /// The layers as painted the last time, and the texture that holds them with the pixels it has for a point.
     picture: Picture,
     texture: Option<(egui::TextureHandle, f32)>,
+    /// The picture of the comparison and the number of the comparison it shows.
+    diff_texture: Option<(u64, egui::TextureHandle)>,
 }
 
 impl App {
@@ -68,6 +74,7 @@ impl App {
             fit_pending,
             picture: Picture::default(),
             texture: None,
+            diff_texture: None,
         }
     }
 
@@ -84,7 +91,15 @@ impl App {
         self.dialog = Some(Dialog {
             browser: Browser::new(self.folder(), &LAYER_EXTENSIONS),
             export: None,
+            compare: false,
         });
+    }
+
+    fn compare_dialog(&mut self) {
+        self.open_dialog();
+        if let Some(dialog) = self.dialog.as_mut() {
+            dialog.compare = true;
+        }
     }
 
     fn export_dialog(&mut self) {
@@ -96,6 +111,7 @@ impl App {
         self.dialog = Some(Dialog {
             browser: Browser::new(self.folder(), &OUTPUT_EXTENSIONS),
             export: Some(name),
+            compare: false,
         });
     }
 
@@ -125,6 +141,18 @@ impl App {
                     .clicked()
                 {
                     self.fit_pending = true;
+                }
+                let selected = self.win.selected.is_some();
+                if ui
+                    .add_enabled(selected, egui::Button::new(Msg::Compare.tr(lang)))
+                    .clicked()
+                {
+                    self.compare_dialog();
+                }
+                if self.win.comparison.is_some() && ui.button(Msg::CompareClose.tr(lang)).clicked()
+                {
+                    self.win.comparison = None;
+                    self.win.report.clear();
                 }
                 let has_project = self.win.project.is_some();
                 if ui
@@ -219,6 +247,25 @@ impl App {
                         }
                     });
                     let mut opacity = self.win.opacity_of(self.win.selected.unwrap_or(i));
+                    if let Some(layer) = self.win.layers.get(i).filter(|l| !l.drill) {
+                        let before = layer.chosen;
+                        let mut chosen = before;
+                        let name = |f: Option<Function>| {
+                            f.map_or(Msg::FunctionAuto, Function::msg).tr(lang)
+                        };
+                        ui.label(Msg::Function.tr(lang));
+                        egui::ComboBox::from_id_salt("function")
+                            .selected_text(name(chosen))
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut chosen, None, name(None));
+                                for f in Function::ALL {
+                                    ui.selectable_value(&mut chosen, Some(f), name(Some(f)));
+                                }
+                            });
+                        if chosen != before {
+                            self.win.set_function(i, chosen);
+                        }
+                    }
                     ui.label(Msg::LayerOpacity.tr(lang));
                     if ui.add(egui::Slider::new(&mut opacity, 0.0..=1.0)).changed() {
                         self.win
@@ -362,8 +409,12 @@ impl App {
                         .to_world(f64::from(at.x), f64::from(at.y), w, h)
                 });
             }
-            self.update_picture(ui.ctx(), (w, h));
-            self.paint(&painter, rect, hover);
+            if self.win.comparison.is_some() {
+                self.paint_comparison(ui.ctx(), &painter, rect);
+            } else {
+                self.update_picture(ui.ctx(), (w, h));
+                self.paint(&painter, rect, hover);
+            }
         });
     }
 
@@ -506,6 +557,44 @@ impl App {
         }
     }
 
+    /// The comparison of two revisions, placed on the board: what stays in grey, what was removed in red and what was added in green.
+    fn paint_comparison(&mut self, ctx: &egui::Context, painter: &egui::Painter, rect: Rect) {
+        let Some(comparison) = &self.win.comparison else {
+            return;
+        };
+        let d = &comparison.difference;
+        if self.diff_texture.as_ref().map(|t| t.0) != Some(comparison.serial) {
+            let pixels = d
+                .pixels
+                .iter()
+                .map(|p| match p {
+                    Pixel::Empty => Color32::TRANSPARENT,
+                    Pixel::Same => DIM,
+                    Pixel::Removed => DANGER,
+                    Pixel::Added => OK,
+                })
+                .collect();
+            let image = egui::ColorImage::new([d.width, d.height], pixels);
+            let texture = ctx.load_texture("difference", image, egui::TextureOptions::LINEAR);
+            self.diff_texture = Some((comparison.serial, texture));
+        }
+        let Some((_, texture)) = &self.diff_texture else {
+            return;
+        };
+        let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
+        let (x, y) = self.win.viewport.to_screen(d.left, d.top, w, h);
+        let scale = self.win.viewport.px_per_mm * d.resolution_mm;
+        let size = Vec2::new(
+            (d.width as f64 * scale) as f32,
+            (d.height as f64 * scale) as f32,
+        );
+        let place = Rect::from_min_size(rect.min + Vec2::new(x as f32, y as f32), size);
+        let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        painter
+            .with_clip_rect(rect)
+            .image(texture.id(), place, uv, Color32::WHITE);
+    }
+
     fn dialog_window(&mut self, ctx: &egui::Context) {
         let Some(mut dialog) = self.dialog.take() else {
             return;
@@ -517,6 +606,10 @@ impl App {
                 if dialog.export.is_some() {
                     if !self.win.export(&path) {
                         // the window stays open so that another name can be tried
+                        self.dialog = Some(dialog);
+                    }
+                } else if dialog.compare {
+                    if !self.win.compare_with(&path) {
                         self.dialog = Some(dialog);
                     }
                 } else if self.win.add_layer(&path) {
@@ -535,6 +628,8 @@ fn show_dialog(ctx: &egui::Context, d: &mut Dialog, lang: Lang) -> Option<Outcom
     let mut open = true;
     let title = if d.export.is_some() {
         Msg::ExportTitle
+    } else if d.compare {
+        Msg::CompareTitle
     } else {
         Msg::OpenTitle
     };

@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-gerberview`），有 263 个在电脑上运行的测试：把 Gerber 层和钻孔文件绘制成 SVG 图，测量走线和间距，并检查各层是否对齐。它有一个窗口（用 `--features gui` 构建），可把各层叠加显示并缩放和平移，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-gerberview`），有 270 个在电脑上运行的测试：把 Gerber 层和钻孔文件绘制成 SVG 图，测量走线和间距，并检查各层是否对齐。它有一个窗口（用 `--features gui` 构建），可把各层叠加显示并缩放和平移，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.0` |
 | 成熟度 | 可用 |
-| 测试 | 263 |
+| 测试 | 270 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 把 Gerber 层和钻孔文件绘制成 SVG 图，测量走线和间距，并检查各层是否对齐；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-gerberview` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 263 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。 |
+| 测试 | 🟡 | 270 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：添加或拖入多个层和钻孔文件、显示或隐藏每一层、缩放和平移、测量、检查对齐、将图片导出为 SVG；其逻辑已测试，但尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -98,7 +98,7 @@ EH3D-GERBERVIEWER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 
 **套件项目。** `.eh3d` 文件为每个程序保存一个分支。`project info FILE.eh3d` 显示作业（`manufacturing/` 分支中的图层，即一个 `.eh3dproj` 包）以及项目中保存的图片；`project render FILE.eh3d` 绘制作业图层，并把图片保存到 `gerberviewer/` 分支，同时记录所用图层的副本及其来源分支的内容。其他分支保持不变。之后作业如有改动，`project info` 会提示图片已过期，并以 1 结束。
 
-在窗口中，每个图层有自己的不透明度和叠放顺序，被遮挡或几乎看不见的图层会给出警告；标尺在所选图层上点击两次，从捕捉到的焊盘或顶点进行测量（毫米、英寸或 mil）；拖入 `.cfg` 文件即读取设置；拖入 `.eh3d` 文件会打开其作业图层，并可把图片保存回项目。窗口会填充所有区域（包括有数千个顶点的切割铺铜），直到达到 `window_fill_max_work` 的工作量上限；超出部分的区域只画轮廓，图层会给出说明。标尺开启时，单击将捕捉到的点会被圈出，测量线跟随指针直到第二次单击并显示长度，捕捉到的焊盘和走线以强调色绘制，按 Esc 或右键单击可清除。
+在窗口中，每个图层有自己的不透明度和叠放顺序，被遮挡或几乎看不见的图层会给出警告；标尺在所选图层上点击两次，从捕捉到的焊盘或顶点进行测量（毫米、英寸或 mil）；拖入 `.cfg` 文件即读取设置；拖入 `.eh3d` 文件会打开其作业图层，并可把图片保存回项目。窗口会填充所有区域（包括有数千个顶点的切割铺铜），直到达到 `window_fill_max_work` 的工作量上限；超出部分的区域只画轮廓，图层会给出说明。标尺开启时，单击将捕捉到的点会被圈出，测量线跟随指针直到第二次单击并显示长度，捕捉到的焊盘和走线以强调色绘制，按 Esc 或右键单击可清除。 窗口可将所选图层与较新的文件比较（`比较...`）：保留部分为灰色，删除部分为红色，新增部分为绿色，并给出两种面积；当文件未说明或说错图层功能时，还可手动指定（顶层、底层或内层铜，阻焊，丝印，焊膏，板框）。命令 `diff` 和 `--function` 做同样的事；面积精度取决于所用像素，该绘图尚无人在屏幕上查看过。
 
 ## 🔌 接口
 
@@ -113,6 +113,7 @@ eh3d-gerberview measure LAYER
 eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]
 eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]
 eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]
+eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]
 eh3d-gerberview project info FILE.eh3d
 eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]
 eh3d-gerberview [gui] [LAYER...]
@@ -140,7 +141,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.gtl   # 
 
 ## 🧪 测试
 
-测试套件有 263 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 270 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -164,8 +165,10 @@ EH3D-GERBERVIEWER/
 ├── src/
 │   ├── align.rs                                 逻辑的一部分
 │   ├── cli_args.rs                              命令行参数：每个小工具中的同一个文件
+│   ├── diff.rs                                  图层两个版本之间的新增与删除
 │   ├── draw.rs                                  窗口绘制的内容：图形和区域的三角形
 │   ├── eh3dfile.rs                              .eh3d 项目：读入作业，图片存入自己的分支，过期时提示
+│   ├── function.rs                              手动指定的图层功能
 │   ├── gap.rs                                   任意类型两个对象之间以及两个图层之间的精确间距
 │   ├── gui.rs                                   窗口（egui，gui 特性）：绘制状态并传递用户的操作
 │   ├── lang.rs                                  窗口的文字（八种语言）
@@ -183,6 +186,7 @@ EH3D-GERBERVIEWER/
 ├── tests/
 │   ├── fuzz.rs                                  固定种子的测试：损坏的文件、截断和异常数字
 │   ├── golden.rs                                示例文件上各命令输出的测试，结果为手工算出
+│   ├── revisions.rs                             版本比较与功能指定的测试
 │   ├── viewer.rs                                库和命令行的测试
 │   ├── window_cli.rs                            测试没有 gui 特性的构建仍然只是命令行
 │   ├── gap.rs                                   间距测试：公式、接触、顺序和命令

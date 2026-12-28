@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Two revisions of a layer are compared:** the command `diff OLD NEW` says the area removed and added and the box of the changes (`--out` writes an SVG picture; it ends with 1 when they differ), and the window has `Compare with...`, which draws what stays in grey, what was removed in red and what was added in green. Shapes that differ by less than the pixel are never called the same. In the eight languages; the drawing has not been looked at on a screen.
+- **The function of a layer can be chosen by hand:** in the window and with `--function LAYER=FUNCTION` of `render` and `check`; it gives the layer its colour and its role. The choice is not saved.
+
 ## [0.2.0] - Built against the current shared libraries
 
 **No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.

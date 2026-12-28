@@ -11,8 +11,10 @@ use crate::align::{
     all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
 };
 use crate::compose::{gerber_scene, Compose};
+use crate::diff::{compare, Difference, DEFAULT_RESOLUTION_MM};
 use crate::draw::{paint_layers, Drawing, Map, Paint, Painted, DEFAULT_FILL_MAX_WORK};
 use crate::eh3dfile::{self, JobFile};
+use crate::function::Function;
 use crate::lang::{fill, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
 use crate::looks_like_drill;
@@ -192,6 +194,16 @@ pub enum Report {
     },
     /// Something the project says after a save (a signature that no longer holds).
     Notice(String),
+    /// What two revisions differ in.
+    Compared {
+        removed_mm2: f64,
+        added_mm2: f64,
+        resolution_mm: f64,
+    },
+    /// The two revisions are the same, at this pixel.
+    SameRevision(f64),
+    /// The shapes differ by less than this pixel.
+    BelowPixel(f64),
 }
 
 impl Report {
@@ -224,6 +236,24 @@ impl Report {
                 &[layer.as_str(), message.as_str()],
             ),
             Report::Notice(text) => text.clone(),
+            Report::Compared {
+                removed_mm2,
+                added_mm2,
+                resolution_mm,
+            } => fill(
+                Msg::CompareResult.tr(lang),
+                &[
+                    format!("{removed_mm2:.3}").as_str(),
+                    format!("{added_mm2:.3}").as_str(),
+                    format!("{resolution_mm:.3}").as_str(),
+                ],
+            ),
+            Report::SameRevision(r) => {
+                fill(Msg::CompareSame.tr(lang), &[format!("{r:.3}").as_str()])
+            }
+            Report::BelowPixel(r) => {
+                fill(Msg::CompareBelow.tr(lang), &[format!("{r:.3}").as_str()])
+            }
         }
     }
 
@@ -236,6 +266,8 @@ impl Report {
                 | Report::Inconclusive
                 | Report::NotCompared(_)
                 | Report::Notice(_)
+                | Report::Compared { .. }
+                | Report::BelowPixel(_)
         )
     }
 }
@@ -249,6 +281,10 @@ pub struct LayerView {
     pub drill: bool,
     /// What the file or its name says the layer is.
     pub role: Role,
+    /// The role the file or its name gives, to go back to when the choice of the person is taken away.
+    detected_role: Role,
+    /// The function a person chose for the layer.
+    pub chosen: Option<Function>,
     pub scene: Scene,
     pub drawing: Drawing,
     pub rgb: (u8, u8, u8),
@@ -530,6 +566,8 @@ pub fn layer_from_bytes(
         name,
         drill,
         role,
+        detected_role: role,
+        chosen: None,
         scene,
         drawing,
         rgb,
@@ -613,6 +651,16 @@ pub struct Window {
     pub ruler: RulerState,
     /// The shapes the last measure points at, as (layer, shape): the narrowest track and the two shapes of the smallest gap. The picture draws them in the colour of the accent.
     pub highlight: Vec<(usize, usize)>,
+    /// The comparison that is shown in place of the layers.
+    pub comparison: Option<Comparison>,
+}
+
+/// Two revisions compared.
+#[derive(Debug, Clone)]
+pub struct Comparison {
+    /// The number of the newer file, its own, so that the screen knows when to make its picture again.
+    pub serial: u64,
+    pub difference: Difference,
 }
 
 impl Window {
@@ -629,6 +677,7 @@ impl Window {
             project: None,
             ruler: RulerState::default(),
             highlight: Vec::new(),
+            comparison: None,
         }
     }
 
@@ -736,6 +785,7 @@ impl Window {
                 self.selected = Some(self.layers.len() - 1);
                 self.report = warnings;
                 self.highlight.clear();
+                self.comparison = None;
                 self.clear_ruler();
                 true
             }
@@ -746,6 +796,73 @@ impl Window {
         }
     }
 
+    /// Says what a layer is, or (with none) goes back to what its file says: its colour and its role in `check` follow. A drill file has no other function.
+    pub fn set_function(&mut self, index: usize, function: Option<Function>) -> bool {
+        if self.layers.get(index).is_none_or(|l| l.drill) {
+            return false;
+        }
+        let mut layer = self.layers.remove(index);
+        layer.chosen = function;
+        layer.role = function.map_or(layer.detected_role, Function::role);
+        self.apply_settings(&mut layer);
+        self.layers.insert(index, layer);
+        self.report.clear();
+        true
+    }
+
+    /// Compares the selected layer (the old revision) with a file (the new one). The layers that are open do not change.
+    pub fn compare_with(&mut self, path: &Path) -> bool {
+        let arc = match self.values() {
+            Ok(v) => v.arc_tolerance_mm,
+            Err(st) => {
+                self.status = st;
+                return false;
+            }
+        };
+        let Some(old) = self.selected.and_then(|s| self.layers.get(s)) else {
+            self.status = Status::NoLayer;
+            return false;
+        };
+        let compared = read_layer(path, self.lang, arc, self.settings.compose()).and_then(|new| {
+            let difference = compare(&old.scene.shapes, &new.scene.shapes, DEFAULT_RESOLUTION_MM)?;
+            Ok((new, difference))
+        });
+        let (new, difference) = match compared {
+            Ok(pair) => pair,
+            Err(why) => {
+                self.status = Status::Failed(why);
+                return false;
+            }
+        };
+        let resolution_mm = difference.resolution_mm;
+        let first = if difference.is_same() {
+            Report::SameRevision(resolution_mm)
+        } else if difference.removed == 0 && difference.added == 0 {
+            Report::BelowPixel(resolution_mm)
+        } else {
+            Report::Compared {
+                removed_mm2: difference.removed_mm2(),
+                added_mm2: difference.added_mm2(),
+                resolution_mm,
+            }
+        };
+        let mut report = vec![first];
+        report.extend(layer_warnings(old, self.lang));
+        report.extend(layer_warnings(&new, self.lang));
+        // nothing found in files that are not drawn as they say proves nothing
+        let notes = !old.scene.notes.is_empty() || !new.scene.notes.is_empty();
+        if difference.is_same() && notes {
+            report.push(Report::Inconclusive);
+        }
+        self.report = report;
+        self.highlight.clear();
+        self.comparison = Some(Comparison {
+            serial: new.id,
+            difference,
+        });
+        true
+    }
+
     /// Gives a layer what the settings say: the colour of its attribute `.FileFunction` (or, with `colour_by_attribute` off or no attribute, the colour of its name) and the filling
     /// of its regions within `window_fill_max_work`.
     fn apply_settings(&self, layer: &mut LayerView) {
@@ -753,10 +870,13 @@ impl Window {
             Some(job) => colour_name(&layer.name, &job.kind),
             None => layer.name.as_str(),
         };
-        layer.rgb = layer
-            .function_rgb
-            .filter(|_| self.settings.colour_by_attribute)
-            .unwrap_or_else(|| parse_hex(default_color(by_name)));
+        layer.rgb = match layer.chosen {
+            Some(function) => parse_hex(function.colour()),
+            None => layer
+                .function_rgb
+                .filter(|_| self.settings.colour_by_attribute)
+                .unwrap_or_else(|| parse_hex(default_color(by_name))),
+        };
         if self.settings.window_fill_max_work != DEFAULT_FILL_MAX_WORK || layer.drawing.outlined > 0
         {
             layer.drawing =
@@ -768,6 +888,7 @@ impl Window {
     pub fn remove_layer(&mut self, index: usize) {
         if index < self.layers.len() {
             self.layers.remove(index);
+            self.comparison = None;
             self.report.clear();
             self.highlight.clear();
             self.clear_ruler();
@@ -847,6 +968,7 @@ impl Window {
                 self.layers = layers;
                 self.selected = Some(count - 1);
                 self.project = Some(path.to_path_buf());
+                self.comparison = None;
                 self.report = self.all_warnings();
                 self.highlight.clear();
                 self.clear_ruler();
@@ -950,6 +1072,7 @@ impl Window {
         }
         let layer = self.layers.remove(from);
         self.layers.insert(to, layer);
+        self.comparison = None;
         self.selected = self.selected.map(|s| {
             if s == from {
                 to
