@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-geometry"
-version = "0.1.9"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-excellon",
  "eh3d-parser-gerber",
@@ -818,18 +818,18 @@ version = "0.0.1"
 
 [[package]]
 name = "eh3d-parser-common"
-version = "0.1.9"
+version = "0.2.4"
 
 [[package]]
 name = "eh3d-parser-excellon"
-version = "0.1.9"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-common",
 ]
 
 [[package]]
 name = "eh3d-parser-gerber"
-version = "0.1.9"
+version = "0.2.4"
 dependencies = [
  "eh3d-parser-common",
 ]
@@ -845,11 +845,13 @@ dependencies = [
  "eh3d-diagnostic",
  "eh3d-filekind",
  "getrandom 0.4.3",
+ "libc",
  "rpassword",
  "serde",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+ "unicode-normalization",
  "zeroize",
 ]
 
