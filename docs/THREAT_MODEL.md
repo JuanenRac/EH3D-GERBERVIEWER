@@ -26,6 +26,7 @@ The program is a viewer and a measurer. It does not move anything, makes no tool
 5. **The SVG.** The names of layers are escaped (`&`, `<`, `>` and `"`) before they are written into the picture (`escape` in `src/svg.rs`). The numbers written are finite (the damaged-file test checks that no shape holds a number that is not finite).
 6. **The output file.** The command line refuses a picture whose path is one of the layers, whatever way the path is written (`same_file` in `src/main.rs`), and the window refuses the same (`src/window.rs`). The command line writes through a temporary file that is renamed over the target (`write_atomic`); the picture mode of the window writes a PNG to a new file unless `--replace` is given (`create_new`, `src/gui.rs`).
 7. **The project (`.eh3d`).** `project render` reads the layers of the job from the project and keeps the picture in its own branch (`gerberviewer/`) through the project kit of EH3D-COMMON (`save_result` in `src/eh3dfile.rs`); it does not change the layers of the job, and `project info` says whether the picture is out of date.
+8. **The remembered layer functions.** The window reads and writes `gerberview-functions.txt` in the settings folder of the user (`src/remember.rs`): at most 1 MiB and 2 000 choices, a file that does not read as a whole is not used (and is copied to `.bak` before it is written again), and it is written through a temporary file. It holds the full paths of files whose function was chosen by hand.
 
 ## Controls that stand
 

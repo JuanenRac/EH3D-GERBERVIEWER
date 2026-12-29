@@ -22,6 +22,7 @@ pub mod gui;
 pub mod lang;
 pub mod layers;
 pub mod measure;
+pub mod remember;
 pub mod repeat;
 pub mod ruler;
 pub mod scene;

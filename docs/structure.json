@@ -199,6 +199,19 @@
           }
         },
         {
+          "name": "remember.rs",
+          "desc": {
+            "en": "the functions chosen by hand, kept for each file",
+            "es": "las funciones elegidas a mano, guardadas por archivo",
+            "de": "die von Hand gewählten Funktionen, je Datei gemerkt",
+            "fr": "les fonctions choisies à la main, mémorisées par fichier",
+            "it": "le funzioni scelte a mano, memorizzate per file",
+            "ja": "手で指定した機能をファイルごとに保存",
+            "zh": "按文件保存手动指定的功能",
+            "pt": "as funções escolhidas à mão, guardadas por ficheiro"
+          }
+        },
+        {
           "name": "ruler.rs",
           "desc": {
             "en": "the ruler: snap to vertices and pad centres, distance and angle",
@@ -333,6 +346,19 @@
             "ja": "リビジョン比較と機能指定のテスト",
             "zh": "版本比较与功能指定的测试",
             "pt": "testes da comparação de revisões e da função escolhida"
+          }
+        },
+        {
+          "name": "remember.rs",
+          "desc": {
+            "en": "tests of the remembered layer functions",
+            "es": "pruebas de las funciones de capa guardadas",
+            "de": "Tests der gemerkten Lagenfunktionen",
+            "fr": "tests des fonctions de couche mémorisées",
+            "it": "test delle funzioni di strato memorizzate",
+            "ja": "保存されたレイヤー機能のテスト",
+            "zh": "已保存图层功能的测试",
+            "pt": "testes das funções de camada guardadas"
           }
         },
         {

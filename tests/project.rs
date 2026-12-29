@@ -6,7 +6,9 @@
 //! The `.eh3d` project: the job is read from `manufacturing/`, the result is kept in the branch of the viewer only, with a reference that tells when the job changed, and the window opens,
 //! measures and saves. Every file is made here from invented data.
 
+use eh3d_gerberviewer::align::Role;
 use eh3d_gerberviewer::eh3dfile::{self, JobFile, KIT, RESULT_DIR, SOURCE_BRANCH};
+use eh3d_gerberviewer::function::Function;
 use eh3d_gerberviewer::lang::{Lang, Msg};
 use eh3d_gerberviewer::ruler::Unit;
 use eh3d_gerberviewer::window::{Status, Window};
@@ -78,6 +80,27 @@ fn hash(path: &Path, branch: &str) -> String {
 
 fn one_result(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     vec![("layers.svg".to_string(), bytes.to_vec())]
+}
+
+#[test]
+fn a_function_chosen_for_a_layer_of_a_project_comes_back_when_the_project_is_opened_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = project(dir.path(), COPPER);
+    let kept = dir.path().join("choices.txt");
+    let open = || {
+        let mut w = Window::new(Lang::En);
+        w.memory = Some(kept.clone());
+        assert!(w.add_layer(&path), "{:?}", w.status);
+        w
+    };
+    let mut w = open();
+    assert!(w.set_function(0, Some(Function::Paste)));
+    // the drill file takes no function
+    assert!(!w.set_function(1, Some(Function::Paste)));
+    let again = open();
+    assert_eq!(again.layers[0].chosen, Some(Function::Paste));
+    assert_eq!(again.layers[0].role, Role::Other);
+    assert_eq!(again.layers[1].chosen, None);
 }
 
 #[test]
