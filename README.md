@@ -78,6 +78,14 @@ EH3D-GERBERVIEWER is one program of the EH3D Fabrication Suite. It works as a li
 
 How the parts of this repository fit together: who uses it, what it holds and what it depends on. The picture is drawn from `docs/architecture.json` and checked against the code.
 
+## 🖼️ Screenshots
+
+<p align="center">
+  <img src="images/screens/gerberview-01-window.png" alt="the window with the example layer and drill file" width="100%">
+</p>
+
+<p align="center"><em>The window with the sample copper layer and drill file of `examples/`, the layers and parameters at the left. The picture was written by the picture mode (`--shot`) of the published program.</em></p>
+
 ## ✨ Features
 
 * **A library and a command line:** every command of `eh3d-gerberview` is a function of the library, so another program of the suite can call it without starting a process.
