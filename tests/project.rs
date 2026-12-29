@@ -382,8 +382,10 @@ fn a_damaged_project_is_refused_by_every_command_and_left_as_it_was() {
 fn a_layer_with_a_hostile_name_does_not_get_into_the_markup_of_the_picture() {
     let dir = tempfile::tempdir().unwrap();
     let path = project(dir.path(), COPPER);
-    let hostile = "layers/a\"><script>&.gbr";
-    let record = br#"{"layers":[{"path":"layers/a\"><script>&.gbr","kind":"copper"}]}"#;
+    // the shared writer no longer adds a name that not every system can hold, so the hostile name is one it takes; the other marks of
+    // markup are escaped by the same code and tested on the picture itself
+    let hostile = "layers/a&lt;'.gbr";
+    let record = br#"{"layers":[{"path":"layers/a&lt;'.gbr","kind":"copper"}]}"#;
     write_branch(
         &path,
         SOURCE_BRANCH,
@@ -402,6 +404,6 @@ fn a_layer_with_a_hostile_name_does_not_get_into_the_markup_of_the_picture() {
     );
     let svg = eh3dfile::read_result(&KIT, &path, "layers.svg").unwrap();
     let svg = String::from_utf8(svg).unwrap();
-    assert!(!svg.contains("<script"), "{svg}");
-    assert!(svg.contains("a&quot;&gt;&lt;script&gt;&amp;.gbr"), "{svg}");
+    assert!(!svg.contains("a&lt;'"), "{svg}");
+    assert!(svg.contains("a&amp;lt;'.gbr"), "{svg}");
 }
