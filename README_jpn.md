@@ -78,6 +78,14 @@ EH3D-GERBERVIEWER は EH3D Fabrication Suite のプログラムの一つです�
 
 このリポジトリの各部分の関係：誰が使い、何を持ち、何に依存するか。図は `docs/architecture.json` から描かれ、コードと照合されます。
 
+## 🖼️ スクリーンショット
+
+<p align="center">
+  <img src="images/screens/gerberview-01-window.png" alt="サンプルのレイヤーとドリルファイルを開いたウィンドウ" width="100%">
+</p>
+
+<p align="center"><em>`examples/` のサンプル銅箔レイヤーとドリルファイルを開いたウィンドウ。左側にレイヤーとパラメーター。この画像は公開版プログラムの画像モード（`--shot`）で出力したものです。</em></p>
+
 ## ✨ 機能
 
 * **ライブラリとコマンドライン：** `eh3d-gerberview` の各コマンドはライブラリの関数なので、スイートの他のプログラムがプロセスを起動せずに呼び出せます。

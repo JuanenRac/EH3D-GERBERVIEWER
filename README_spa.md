@@ -78,6 +78,14 @@ EH3D-GERBERVIEWER es un programa de la EH3D Fabrication Suite. Funciona como bib
 
 Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de qué depende. La imagen se dibuja desde `docs/architecture.json` y se comprueba con el código.
 
+## 🖼️ Capturas de pantalla
+
+<p align="center">
+  <img src="images/screens/gerberview-01-window.png" alt="la ventana con la capa y el archivo de taladros de ejemplo" width="100%">
+</p>
+
+<p align="center"><em>La ventana con la capa de cobre y el archivo de taladros de muestra de `examples/`, con las capas y los parámetros a la izquierda. La imagen la escribió el modo de imagen (`--shot`) del programa publicado.</em></p>
+
 ## ✨ Funciones
 
 * **Biblioteca y línea de comandos:** cada orden de `eh3d-gerberview` es una función de la biblioteca, así que otro programa de la suite puede llamarla sin lanzar un proceso.
