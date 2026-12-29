@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The shared libraries are pinned again:** the workflows build against EH3D-COMMON v0.5.5 and EH3D-CORE-LIBS v0.2.4, and the check of the third-party notices uses the tool of EH3D-COMMON v0.5.5.
+
 ### Added
 
 - **Two revisions of a layer are compared:** the command `diff OLD NEW` says the area removed and added and the box of the changes (`--out` writes an SVG picture; it ends with 1 when they differ), and the window has `Compare with...`, which draws what stays in grey, what was removed in red and what was added in green. Shapes that differ by less than the pixel are never called the same. In the eight languages; the drawing has not been looked at on a screen.
