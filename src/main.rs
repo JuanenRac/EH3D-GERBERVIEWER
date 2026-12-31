@@ -89,7 +89,7 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
   eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 1 when it is below --min)
   eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]   what a newer revision of a layer adds and removes (ends with 1 when they differ)
   eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 1)
-  eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]   draw the layers of the job and keep the picture in the branch gerberviewer/ of the project
+  eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2] [--exact] [--config FILE]   draw the layers of the job and keep the picture (and what it does not show exactly) in the branch gerberviewer/ of the project
   eh3d-gerberview [gui] [LAYER...]                                       the window (a build with --features gui): with no arguments, or with a single layer, it opens; the commands above never open it
   eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
@@ -846,6 +846,16 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
             for line in lines {
                 println!("{line}");
             }
+            if state.results.iter().any(|r| r == eh3dfile::WARNINGS_FILE) {
+                let said = eh3dfile::read_result(
+                    &eh3dfile::KIT,
+                    Path::new(&args[0]),
+                    eh3dfile::WARNINGS_FILE,
+                )?;
+                for line in String::from_utf8_lossy(&said).lines() {
+                    println!("warning of the picture: {line}");
+                }
+            }
             if state.out_of_date {
                 return Err(eh3dfile::out_of_date_message(&eh3dfile::KIT));
             }
@@ -857,6 +867,21 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
                 return Err(format!("--opacity {opacity} must be from 0 to 1"));
             }
             let margin = flag(&mut args, "--margin", 2.0)?;
+            let exact = cli_args::switch(&mut args, "--exact");
+            let max_bytes = flag(
+                &mut args,
+                "--max-bytes",
+                eh3d_parser_gerber::InputLimits::default().max_bytes as f64,
+            )? as usize;
+            let arc = flag(
+                &mut args,
+                "--arc-tolerance",
+                eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM,
+            )?;
+            if !(0.0001..=1.0).contains(&arc) {
+                return Err(format!("--arc-tolerance {arc} must be from 0.0001 to 1 mm"));
+            }
+            let compose = settings_of(&mut args)?.compose();
             cli_args::finish(&args, 1)?;
             let file = Path::new(args.first().ok_or(USAGE)?);
             let job = eh3dfile::read_job(
@@ -874,10 +899,27 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
                 return Err("the job of the project has no layer to draw".into());
             }
             let lang = eh3d_gerberviewer::lang::Lang::En;
-            let arc = eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM;
             let mut layers = Vec::new();
+            let mut said = Vec::new();
             for f in &job {
-                let view = job_layer(f, lang, arc, Compose::default())?;
+                if f.bytes.len() > max_bytes {
+                    return Err(format!(
+                        "{}: {}",
+                        f.file_name(),
+                        too_large(f.bytes.len(), max_bytes)
+                    ));
+                }
+                let view = job_layer(f, lang, arc, compose)?;
+                let doubts: Vec<_> = view.warnings.iter().map(|(d, _)| d.clone()).collect();
+                if eh3d_gerberviewer::doubtful(&doubts) {
+                    said.push(format!("{}: {DOUBT}", view.name));
+                }
+                said.extend(
+                    view.scene
+                        .notes
+                        .iter()
+                        .map(|n| format!("{}: {n}", view.name)),
+                );
                 for (d, count) in &view.warnings {
                     eprintln!(
                         "{}: line {}: warning: {} [{}] (x{count})",
@@ -893,13 +935,15 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
                 });
             }
             say_notes(layers.iter().map(|l| (l.name.as_str(), &l.scene)));
+            if exact && !said.is_empty() {
+                return Err(format!(
+                    "project render: a layer is not drawn exactly or may be cut short; nothing was written: {}",
+                    said.join("; ")
+                ));
+            }
             let svg = render(&layers, margin).into_bytes();
-            let notices = eh3dfile::save_result(
-                &eh3dfile::KIT,
-                file,
-                &job,
-                &[("layers.svg".to_string(), svg)],
-            )?;
+            let notices =
+                eh3dfile::save_result(&eh3dfile::KIT, file, &job, &eh3dfile::results(svg, &said))?;
             for notice in notices {
                 eprintln!("note: {notice}");
             }

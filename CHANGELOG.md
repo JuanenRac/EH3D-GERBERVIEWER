@@ -12,6 +12,8 @@ All notable changes to this project are documented here.
 - **The holes are held against the copper itself:** `check` and the window tell a hole that is inside the box of the copper and has no copper under it (at its centre or round its rim, in any copper layer), as a drill file that is shifted or mirrored does. The setting `holes_need_copper = no` leaves only the box, for boards with mounting holes in the same file.
 - **The smallest gap of `measure` is between separate pieces of copper:** pads and tracks that touch (also through a rectangular pad or a region) are one piece. Any track with a corner gave 0.000.
 - **Two files that may be cut short are not called the same:** the comparison of the window says it is inconclusive, as `diff` does.
+- **`project render` tells what its picture does not show:** it takes `--exact`, `--config`, `--max-bytes` and `--arc-tolerance` like `render`, and what is not drawn exactly, may be cut short or is hidden in the window is kept beside the picture (`warnings.txt`) and shown by `project info`.
+- **Settings read in the window apply to the open layers:** when the way of composing changes, they are read again.
 - **A hole that cannot be placed is told:** a cut whose hole has no outline to hold it no longer loses the hole in silence; the shape is left out and the layer says it.
 - **What could not be taken away is no longer drawn as copper:** when a clear shape, a hole of an aperture or the inversion of a negative image could not be made (the limit of cuts, or a shape the booleans refuse), the shape stayed whole. It is now left out and the layer says `a shape that could not be cut is not drawn`, in the eight languages in the window.
 

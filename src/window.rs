@@ -602,6 +602,26 @@ pub fn layer_from_bytes(
     })
 }
 
+/// Reads the file of an open layer again, keeping what the person chose for it; the layer stays as it was when that fails.
+fn read_again(
+    layer: &mut LayerView,
+    lang: Lang,
+    arc_tolerance_mm: f64,
+    compose: Compose,
+) -> Result<(), String> {
+    let mut new = match &layer.job {
+        Some(job) => job_layer(job, lang, arc_tolerance_mm, compose)?,
+        None => read_layer(&layer.path, lang, arc_tolerance_mm, compose)?,
+    };
+    new.chosen = layer.chosen;
+    new.role = layer.role;
+    new.key = layer.key.take();
+    new.visible = layer.visible;
+    new.opacity = layer.opacity;
+    *layer = new;
+    Ok(())
+}
+
 /// The name a layer of a job is coloured by: its own when its extension says what it is, or one that says what the job says it is.
 fn colour_name<'a>(name: &'a str, kind: &str) -> &'a str {
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
@@ -966,13 +986,34 @@ impl Window {
                 if let Some(field) = self.fields.iter_mut().find(|f| f.key == "opacity") {
                     field.text = settings.default_opacity.to_string();
                 }
+                let composed_before = self.settings.compose();
                 self.settings = settings;
                 self.set_unit(self.settings.unit);
+                let again = self.settings.compose() != composed_before;
+                let arc = self.values().map_or(0.005, |v| v.arc_tolerance_mm);
+                let mut told = Vec::new();
                 let mut layers = std::mem::take(&mut self.layers);
                 for layer in &mut layers {
+                    // the shapes of a layer depend on how it is composed: it is read again, or said when it cannot be
+                    if again {
+                        if let Err(why) = read_again(layer, self.lang, arc, self.settings.compose())
+                        {
+                            told.push(Report::Finding {
+                                layer: layer.name.clone(),
+                                message: why,
+                            });
+                        }
+                    }
                     self.apply_settings(layer);
                 }
                 self.layers = layers;
+                if again {
+                    told.extend(self.all_warnings());
+                    self.report = told;
+                    self.highlight.clear();
+                    self.comparison = None;
+                    self.clear_ruler();
+                }
                 self.status = Status::SettingsLoaded {
                     name: file_name(path),
                 };
@@ -1082,13 +1123,26 @@ impl Window {
             return false;
         }
         let inputs: Vec<JobFile> = shown.iter().filter_map(|l| l.job.clone()).collect();
+        // what the picture does not show goes with it
+        let mut said = Vec::new();
+        for l in self.layers.iter().filter(|l| l.job.is_some()) {
+            if !l.visible {
+                said.push(format!("{}: hidden, not in the picture", l.name));
+                continue;
+            }
+            let doubts: Vec<Diagnostic> = l.warnings.iter().map(|(d, _)| d.clone()).collect();
+            if crate::doubtful(&doubts) {
+                said.push(format!("{}: may be cut short or in other units", l.name));
+            }
+            said.extend(l.scene.notes.iter().map(|n| format!("{}: {n}", l.name)));
+        }
         let pictures: Vec<SvgLayer> = shown.iter().map(|l| picture(l, values.opacity)).collect();
         let svg = render(&pictures, values.margin_mm).into_bytes();
         match eh3dfile::save_result(
             &eh3dfile::KIT,
             &project,
             &inputs,
-            &[("layers.svg".to_string(), svg)],
+            &eh3dfile::results(svg, &said),
         ) {
             Ok(notices) => {
                 self.report = notices.into_iter().map(Report::Notice).collect();

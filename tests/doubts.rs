@@ -219,3 +219,17 @@ fn the_window_does_not_call_two_cut_files_the_same() {
     assert!(w.compare_with(&file("cut-new.gtl", CUT)));
     assert!(w.report.contains(&Report::Inconclusive), "{:?}", w.report);
 }
+
+#[test]
+fn settings_read_in_the_window_apply_to_the_layers_that_are_open() {
+    let mut w = Window::new(Lang::En);
+    let clear = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,4.0*%\n%ADD11C,1.0*%\nD10*\nX00000Y00000D03*\n%LPC*%\nD11*\nX00000Y00000D03*\nM02*\n";
+    assert!(w.add_layer(&file("reload.gtl", clear)));
+    assert!(w.layers[0].scene.notes.is_empty());
+    assert!(w.load_settings(&file("reload.cfg", "compose_layers = no\n")));
+    assert!(
+        !w.layers[0].scene.notes.is_empty(),
+        "{:?}",
+        w.layers[0].scene
+    );
+}
