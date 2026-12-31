@@ -14,6 +14,8 @@ All notable changes to this project are documented here.
 - **Two files that may be cut short are not called the same:** the comparison of the window says it is inconclusive, as `diff` does.
 - **`project render` tells what its picture does not show:** it takes `--exact`, `--config`, `--max-bytes` and `--arc-tolerance` like `render`, and what is not drawn exactly, may be cut short or is hidden in the window is kept beside the picture (`warnings.txt`) and shown by `project info`.
 - **Settings read in the window apply to the open layers:** when the way of composing changes, they are read again.
+- **The exit code no longer depends on the words of a file name,** and a settings file written wrong ends with 2 whatever the fault.
+- **`--version`** says the version, and `gap` says when both layers are the same file.
 - **A hole that cannot be placed is told:** a cut whose hole has no outline to hold it no longer loses the hole in silence; the shape is left out and the layer says it.
 - **What could not be taken away is no longer drawn as copper:** when a clear shape, a hole of an aperture or the inversion of a negative image could not be made (the limit of cuts, or a shape the booleans refuse), the shape stayed whole. It is now left out and the layer says `a shape that could not be cut is not drawn`, in the eight languages in the window.
 

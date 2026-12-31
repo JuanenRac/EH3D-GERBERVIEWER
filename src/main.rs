@@ -86,6 +86,7 @@ const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill f
   eh3d-gerberview measure LAYER                                          narrowest track and smallest gap between pads and tracks
   eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 1 when they do not, or it is inconclusive)
   eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]   distance and angle between two points, caught by the nearest vertex or pad centre
+  eh3d-gerberview --version                                              the version of the program
   eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 1 when it is below --min)
   eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]   what a newer revision of a layer adds and removes (ends with 1 when they differ)
   eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 1)
@@ -128,7 +129,14 @@ const ALL_OPTIONS: [&str; 12] = [
 /// The settings of the file that `--config` names, or the defaults.
 fn settings_of(args: &mut Vec<String>) -> Result<Settings, String> {
     match cli_args::flag(args, "--config")? {
-        Some(path) => Settings::load(Path::new(&path)),
+        // what a settings file says wrong is a wrong use; one that cannot be read is a failure of the work
+        Some(path) => Settings::load(Path::new(&path)).map_err(|e| {
+            if Path::new(&path).is_file() {
+                format!("{e} (see help)")
+            } else {
+                e
+            }
+        }),
         None => Ok(Settings::default()),
     }
 }
@@ -355,6 +363,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let cmd = args.remove(0);
+    if cmd == "--version" {
+        cli_args::finish(&args, 0)?;
+        println!("eh3d-gerberview {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if cmd == "gui" {
         // the window takes layers only
         if args.iter().any(|a| a == "--help" || a == "-h") {
@@ -673,6 +686,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let a = load_drawable(&args[0], &opts)?;
             let b = load_drawable(&args[1], &opts)?;
             say_notes([(args[0].as_str(), &a), (args[1].as_str(), &b)].into_iter());
+            if same_file(Path::new(&args[0]), Path::new(&args[1])) {
+                eprintln!("note: both are the same file: every shape is compared with itself and the gap is 0");
+            }
             let report = layer_gap(&a, &b, settings.max_gap_pairs)?;
             if report.skipped > 0 {
                 eprintln!(
@@ -1033,20 +1049,29 @@ fn main() -> ExitCode {
     if let Some(layers) = window_request(&args) {
         return open_window(layers);
     }
-    match run(args) {
+    match run(args.clone()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: {e}");
-            ExitCode::from(exit_code(&e))
+            ExitCode::from(exit_code(&e, &args))
         }
     }
 }
 
 /// The exit code of the convention of the suite for a run that ended badly: 2 when the command line was used wrongly (an unknown command, option or setting, or something it needs that is missing), 1 for a check that was not passed or a failure of the work itself.
-fn exit_code(message: &str) -> u8 {
+fn exit_code(message: &str, args: &[String]) -> u8 {
     // a check that ran and was not passed
     if message.starts_with("verification failed") {
         return 1;
+    }
+    // the names of files are taken out first: what is written in a name says nothing about the kind of error
+    let mut message = message.to_string();
+    for arg in args.iter().filter(|a| a.contains(['.', '/', '\\'])) {
+        message = message.replace(arg.as_str(), "");
+        let name = short(arg);
+        if name.contains('.') {
+            message = message.replace(&name, "");
+        }
     }
     const USAGE: [&str; 8] = [
         "unknown command",
