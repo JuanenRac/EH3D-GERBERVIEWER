@@ -414,11 +414,14 @@ pub fn layer_warnings(layer: &LayerView, lang: Lang) -> Vec<Report> {
             text
         }
     });
-    let noted = layer
-        .scene
-        .notes
-        .iter()
-        .map(|note| fill(Msg::NotExact.tr(lang), &[note.as_str()]));
+    let noted = layer.scene.notes.iter().map(|note| {
+        let said = if note == crate::compose::CUT_NOT_DRAWN {
+            Msg::CutNotDrawn.tr(lang)
+        } else {
+            note.as_str()
+        };
+        fill(Msg::NotExact.tr(lang), &[said])
+    });
     let outlined = (layer.drawing.outlined > 0).then(|| {
         fill(
             Msg::RegionsOutlined.tr(lang),

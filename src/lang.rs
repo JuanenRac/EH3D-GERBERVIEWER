@@ -78,6 +78,7 @@ pub enum Msg {
     NotExact,
     ReportNotCompared,
     RegionsOutlined,
+    CutNotDrawn,
     Function,
     FunctionAuto,
     FnCopperTop,
@@ -99,7 +100,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 86] = [
+    pub const ALL: [Msg; 87] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -168,6 +169,7 @@ impl Msg {
         Msg::NotExact,
         Msg::ReportNotCompared,
         Msg::RegionsOutlined,
+        Msg::CutNotDrawn,
         Msg::Function,
         Msg::FunctionAuto,
         Msg::FnCopperTop,
@@ -850,6 +852,16 @@ impl Msg {
                 "正確には描かれていません: {0}",
                 "未精确绘制：{0}",
                 "não desenhado com exatidão: {0}",
+            ],
+            Msg::CutNotDrawn => [
+                "a shape that could not be cut is not drawn",
+                "no se dibuja una forma que no se pudo recortar",
+                "eine Form, die nicht ausgeschnitten werden konnte, wird nicht gezeichnet",
+                "une forme qui n'a pas pu être découpée n'est pas dessinée",
+                "una forma che non è stato possibile ritagliare non viene disegnata",
+                "切り抜けなかった図形は描かれていません",
+                "无法裁切的图形未绘制",
+                "uma forma que não foi possível recortar não é desenhada",
             ],
             Msg::RegionsOutlined => [
                 "regions drawn as an outline only (window_fill_max_work): {0}",
