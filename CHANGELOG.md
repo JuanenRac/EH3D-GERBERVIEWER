@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - Pending changes of the viewer
+
 ### Added
 
 - **A picture of the window in the README**, in the eight languages, written by the picture mode (`--shot`) of the published program.
