@@ -40,6 +40,7 @@ fn render_says_what_is_not_drawn_exactly_and_exact_refuses() {
     let svg = format!("{}/exact_render.svg", env!("CARGO_TARGET_TMPDIR"));
     let _ = std::fs::remove_file(&svg);
     let config = not_composed();
+    let _ = std::fs::remove_file(&svg);
     let (ok, err) = run(&["render", &svg, &layer, "--config", &config]);
     assert!(ok, "{err}");
     assert!(err.contains("clear polarity is drawn as dark"), "{err}");

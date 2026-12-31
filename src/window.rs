@@ -92,6 +92,10 @@ pub enum Status {
     },
     SameFile,
     NotSvg,
+    /// The picture is there already; asking for it again writes over it.
+    FileExists {
+        file: String,
+    },
     /// The layers of the job of a project were opened.
     ProjectOpened {
         name: String,
@@ -145,6 +149,7 @@ impl Status {
             }
             Status::SameFile => Msg::SameFile.tr(lang).to_string(),
             Status::NotSvg => Msg::NotSvg.tr(lang).to_string(),
+            Status::FileExists { file } => fill(Msg::FileExists.tr(lang), &[file.as_str()]),
             Status::ProjectOpened { name, layers } => fill(
                 Msg::ProjectOpened.tr(lang),
                 &[name.as_str(), layers.to_string().as_str()],
@@ -662,6 +667,8 @@ pub struct Window {
     pub comparison: Option<Comparison>,
     /// The file where the functions chosen by hand are remembered (see [`crate::remember`]); with none, the default, nothing is read or written.
     pub memory: Option<PathBuf>,
+    /// The picture that was there when it was last asked for: asked for again, it is written over.
+    replace_asked: Option<PathBuf>,
 }
 
 /// Two revisions compared.
@@ -688,6 +695,7 @@ impl Window {
             highlight: Vec::new(),
             comparison: None,
             memory: None,
+            replace_asked: None,
         }
     }
 
@@ -1473,13 +1481,21 @@ impl Window {
             self.status = Status::SameFile;
             return false;
         }
+        if out.exists() && self.replace_asked.as_deref() != Some(out) {
+            self.replace_asked = Some(out.to_path_buf());
+            self.status = Status::FileExists {
+                file: file_name(out),
+            };
+            return false;
+        }
+        self.replace_asked = None;
         let pictures: Vec<SvgLayer> = self
             .layers
             .iter()
             .filter(|l| l.visible)
             .map(|l| picture(l, values.opacity))
             .collect();
-        match fs::write(out, render(&pictures, values.margin_mm)) {
+        match crate::write_atomic(out, &render(&pictures, values.margin_mm)) {
             Ok(()) => {
                 self.status = Status::Exported {
                     file: file_name(out),
@@ -1487,7 +1503,7 @@ impl Window {
                 true
             }
             Err(e) => {
-                self.status = Status::Failed(format!("{}: {e}", out.display()));
+                self.status = Status::Failed(e);
                 false
             }
         }
@@ -1794,6 +1810,20 @@ mod tests {
                 file: "layers.svg".into()
             }
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_picture_that_is_there_is_written_over_only_when_asked_for_again() {
+        let dir = scratch("export-again");
+        let out = file_in(&dir, "layers.svg", "kept");
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        assert!(!w.export(&out));
+        assert!(matches!(w.status, Status::FileExists { .. }));
+        assert_eq!(fs::read_to_string(&out).unwrap(), "kept");
+        assert!(w.export(&out));
+        assert!(fs::read_to_string(&out).unwrap().starts_with("<svg"));
         let _ = fs::remove_dir_all(&dir);
     }
 

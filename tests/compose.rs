@@ -329,6 +329,7 @@ fn exact_accepts_a_composed_layer_and_the_gap_sees_the_cut() {
         "{out}"
     );
     let svg = format!("{}/compose-ring.svg", env!("CARGO_TARGET_TMPDIR"));
+    let _ = std::fs::remove_file(&svg);
     let (code, _, err) = run(&["render", &svg, &ring, "--exact"]);
     assert_eq!(code, Some(0), "{err}");
 }

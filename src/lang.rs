@@ -42,6 +42,7 @@ pub enum Msg {
     BadValue,
     SameFile,
     NotSvg,
+    FileExists,
     TooLarge,
     Incomplete,
     NothingToDraw,
@@ -100,7 +101,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 87] = [
+    pub const ALL: [Msg; 88] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -133,6 +134,7 @@ impl Msg {
         Msg::BadValue,
         Msg::SameFile,
         Msg::NotSvg,
+        Msg::FileExists,
         Msg::TooLarge,
         Msg::Incomplete,
         Msg::NothingToDraw,
@@ -512,6 +514,16 @@ impl Msg {
                 "画像ファイルの名前は .svg で終わる必要があります",
                 "图片文件名必须以 .svg 结尾",
                 "O ficheiro da imagem deve terminar em .svg",
+            ],
+            Msg::FileExists => [
+                "{} is there already. Ask for it again to write over it.",
+                "{} ya existe. Vuelva a pedirlo para escribir encima.",
+                "{} ist schon vorhanden. Erneut anfordern, um sie zu überschreiben.",
+                "{} existe déjà. Redemandez-le pour l’écraser.",
+                "{} esiste già. Richiederlo di nuovo per sovrascriverlo.",
+                "{} はすでにあります。上書きするにはもう一度実行してください。",
+                "{} 已经存在。再次执行即可覆盖。",
+                "{} já existe. Peça de novo para escrever por cima.",
             ],
             Msg::TooLarge => [
                 "{0}: the file is above the limit ({1} against {2})",

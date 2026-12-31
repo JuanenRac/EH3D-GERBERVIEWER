@@ -24,8 +24,8 @@ use eh3d_gerberviewer::scene::{from_excellon, Scene, SceneOptions};
 use eh3d_gerberviewer::settings::Settings;
 use eh3d_gerberviewer::svg::{default_color, render, Layer};
 use eh3d_gerberviewer::window::job_layer;
+use eh3d_gerberviewer::write_atomic;
 use std::env;
-use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -80,7 +80,7 @@ fn too_large(size: usize, limit: usize) -> String {
 
 const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill files
 
-  eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]   draw the layers in one SVG picture
+  eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact] [--replace]   draw the layers in one SVG picture (--replace writes over a picture that is there)
   eh3d-gerberview info LAYER...                                          size, shapes and what was not drawn
   eh3d-gerberview measure LAYER                                          narrowest track and smallest gap between pads and tracks
   eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 1 when they do not, or it is inconclusive)
@@ -109,7 +109,8 @@ arcs are followed, 0.005 by default).
 A LAYER is a Gerber file (.gtl .gbl .gts .gbs .gto .gbo .gtp .gbp .gko .gm1 .gbr ...) or a drill file (.drl .ncd .xln .exc).";
 
 /// Every option of a command (the options of the reading are taken before).
-const ALL_OPTIONS: [&str; 11] = [
+const ALL_OPTIONS: [&str; 12] = [
+    "--replace",
     "--opacity",
     "--margin",
     "--tolerance",
@@ -333,17 +334,6 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Written beside and renamed, so that a file is never left half written.
-fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
-    let tmp = std::path::PathBuf::from(format!("{}.tmp", path.display()));
-    fs::write(&tmp, text)
-        .and_then(|()| fs::rename(&tmp, path))
-        .map_err(|e| {
-            let _ = fs::remove_file(&tmp);
-            format!("{}: {e}", path.display())
-        })
-}
-
 /// The shapes that the narrowest track and the smallest gap of one layer do not look at.
 fn not_compared(scene: &Scene) -> usize {
     use eh3d_gerberviewer::scene::Shape;
@@ -407,7 +397,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     // an option of another command is a wrong use, not a layer that cannot be read
     let takes: &[&str] = match cmd.as_str() {
-        "render" => &["--opacity", "--margin", "--exact", "--config", "--function"],
+        "render" => &[
+            "--opacity",
+            "--margin",
+            "--exact",
+            "--config",
+            "--function",
+            "--replace",
+        ],
         "check" => &["--tolerance", "--exact", "--config", "--function"],
         "diff" => &["--resolution", "--out", "--config"],
         "ruler" => &["--unit", "--snap-tolerance", "--config"],
@@ -426,6 +423,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
     }
     let exact = cli_args::switch(&mut args, "--exact");
+    let replace = cli_args::switch(&mut args, "--replace");
     // the settings of a file apply to every command that reads layers
     let mut configured = None;
     if matches!(
@@ -517,6 +515,25 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             {
                 return Err(format!(
                     "render: {out} is a project (.eh3d), not a picture; `project render` keeps a picture inside it"
+                ));
+            }
+            // whatever the name of a layer is, the picture is only ever a .svg file, and one that is there is kept unless asked
+            if Path::new(&out)
+                .extension()
+                .is_none_or(|e| !e.eq_ignore_ascii_case("svg"))
+            {
+                return Err(format!(
+                    "render: {out} must be a .svg picture, not a layer or another file; the output file comes first (see help)"
+                ));
+            }
+            if !replace
+                && Path::new(&out).exists()
+                && !args
+                    .iter()
+                    .any(|p| same_file(Path::new(p), Path::new(&out)))
+            {
+                return Err(format!(
+                    "render: {out} is there already; --replace writes over it"
                 ));
             }
             let by_attribute = configured.as_ref().is_none_or(|s| s.colour_by_attribute);

@@ -69,13 +69,14 @@ fn the_window_says_that_a_file_may_be_cut() {
 #[test]
 fn render_and_check_with_exact_refuse_a_file_that_may_be_cut() {
     let cut = file("cut-exact.gtl", CUT);
-    let svg = file("cut-exact.svg", "");
+    let svg = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("doubts-cut-exact.svg");
+    let _ = std::fs::remove_file(&svg);
     let (code, _, e) = run(&["render", text(&svg), text(&cut), "--exact"]);
     assert_eq!(code, Some(1), "{e}");
     assert!(e.contains("may be cut short"), "{e}");
     assert_eq!(run(&["check", text(&cut), "--exact"]).0, Some(1));
     // without --exact they go on and say it
-    let (code, _, e) = run(&["render", text(&svg), text(&cut)]);
+    let (code, _, e) = run(&["render", text(&svg), text(&cut), "--replace"]);
     assert_eq!(code, Some(0), "{e}");
     assert!(e.contains("may be cut short"), "{e}");
 }
@@ -153,7 +154,8 @@ fn a_drill_file_read_by_supposing_its_format_is_doubtful() {
             "{name}: {:?}",
             read.diagnostics
         );
-        let svg = file(&format!("assumed-{name}.svg"), "");
+        let svg = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("doubts-{name}.svg"));
+        let _ = std::fs::remove_file(&svg);
         let (code, _, e) = run(&[
             "render",
             text(&svg),

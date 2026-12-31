@@ -7,6 +7,8 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - **A plane with thousands of clearances is cut:** the clear shapes that follow each other are taken away together, and one cut may hold ten edges for each cut of `compose_max_cuts` (a million with the usual setting). A plane with more than a few hundred holes came out solid after half a minute or more.
+- **`render` cannot destroy a file:** the picture must end in `.svg`, and one that is there is written over only with `--replace`. A layer given in the place of the picture (`.ger`, `.pho`, `.art`, `.nc`, `.txt`) was replaced by the picture.
+- **The window asks before it writes over a picture** (asking for it again writes it) and writes it whole, through a file beside it.
 - **A hole that cannot be placed is told:** a cut whose hole has no outline to hold it no longer loses the hole in silence; the shape is left out and the layer says it.
 - **What could not be taken away is no longer drawn as copper:** when a clear shape, a hole of an aperture or the inversion of a negative image could not be made (the limit of cuts, or a shape the booleans refuse), the shape stayed whole. It is now left out and the layer says `a shape that could not be cut is not drawn`, in the eight languages in the window.
 
