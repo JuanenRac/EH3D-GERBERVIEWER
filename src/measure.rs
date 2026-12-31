@@ -5,7 +5,11 @@
 // =============================================================================
 //! Measures on a layer: the distance between two points, the narrowest track and the smallest gap between tracks and round pads.
 
+use crate::gap::Prim;
 use crate::scene::{Scene, Shape};
+
+/// Shapes closer than this, in mm, are the same piece of copper.
+const TOUCH_MM: f64 = 1e-9;
 
 /// The most shapes `min_clearance` compares (it looks at every pair).
 pub const MAX_PAIRS_SHAPES: usize = 3000;
@@ -98,8 +102,49 @@ pub(crate) fn segment_distance(a: ((f64, f64), (f64, f64)), b: ((f64, f64), (f64
         .min(point_segment(b.1, a))
 }
 
-/// The smallest gap between two different round pads or tracks (a pad or a track is a capsule), with the numbers of the two shapes. Rectangles, obrounds and regions are not
-/// compared. Shapes that touch or overlap give 0 (they are the same copper or a short circuit: the picture tells which).
+fn root(parent: &mut [usize], mut i: usize) -> usize {
+    while parent[i] != i {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+    }
+    i
+}
+
+/// The piece of copper of each shape: shapes that touch or overlap, of any kind, are one piece.
+fn pieces(scene: &Scene) -> Vec<usize> {
+    let mut parent: Vec<usize> = (0..scene.shapes.len()).collect();
+    let mut all: Vec<(usize, Prim, [f64; 4])> = scene
+        .shapes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| {
+            let p = Prim::of(s).ok()?;
+            let b = p.bbox();
+            Some((i, p, b))
+        })
+        .collect();
+    all.sort_by(|a, b| a.2[0].total_cmp(&b.2[0]));
+    for (n, (i, a, ba)) in all.iter().enumerate() {
+        for (j, b, bb) in &all[n + 1..] {
+            // sorted by their left side: none of the rest reaches this one
+            if bb[0] > ba[2] + TOUCH_MM {
+                break;
+            }
+            if bb[1] > ba[3] + TOUCH_MM || ba[1] > bb[3] + TOUCH_MM {
+                continue;
+            }
+            let (x, y) = (root(&mut parent, *i), root(&mut parent, *j));
+            if x != y && a.gap(b) <= TOUCH_MM {
+                parent[x] = y;
+            }
+        }
+    }
+    (0..parent.len()).map(|i| root(&mut parent, i)).collect()
+}
+
+/// The smallest gap between two separate pieces of copper, measured between their round pads and tracks (a pad or a track is a
+/// capsule), with the numbers of the two shapes. Rectangles, obrounds and regions join what they touch into one piece and are not
+/// measured themselves. `None` when the pads and tracks are all one piece, or there are fewer than two.
 pub fn min_clearance(scene: &Scene) -> Result<Option<(f64, usize, usize)>, String> {
     let shapes: Vec<(usize, Capsule)> = scene
         .shapes
@@ -113,9 +158,14 @@ pub fn min_clearance(scene: &Scene) -> Result<Option<(f64, usize, usize)>, Strin
             shapes.len()
         ));
     }
+    let piece = pieces(scene);
     let mut best: Option<(f64, usize, usize)> = None;
     for (n, (i, a)) in shapes.iter().enumerate() {
         for (j, b) in shapes.iter().skip(n + 1) {
+            // the shapes of one piece have no gap to measure between them
+            if piece[*i] == piece[*j] {
+                continue;
+            }
             let gap = (segment_distance((a.0, a.1), (b.0, b.1)) - a.2 - b.2).max(0.0);
             if best.is_none_or(|(g, _, _)| gap < g) {
                 best = Some((gap, *i, *j));

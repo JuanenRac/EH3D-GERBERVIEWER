@@ -194,3 +194,28 @@ fn a_check_with_a_part_that_could_not_be_looked_at_is_inconclusive() {
     assert!(w.report.contains(&Report::Inconclusive), "{:?}", w.report);
     assert!(!w.report.contains(&Report::Lined), "{:?}", w.report);
 }
+
+#[test]
+fn a_hole_inside_the_box_of_the_copper_but_with_no_copper_under_it_is_a_finding() {
+    let board = file("frame.gtl", BOARD);
+    // in the middle of the frame of tracks, where there is nothing
+    let holes = file(
+        "middle.drl",
+        "M48\nMETRIC\nT1C0.8\n%\nT1\nX020.000Y012.000\nM30\n",
+    );
+    let (code, out, e) = run(&["check", text(&board), text(&holes)]);
+    assert_eq!(code, Some(1), "{out}{e}");
+    assert!(e.contains("has no copper under it"), "{e}");
+    let off = file("no-copper.cfg", "holes_need_copper = no\n");
+    let (code, out, e) = run(&["check", text(&board), text(&holes), "--config", text(&off)]);
+    assert_eq!(code, Some(0), "{out}{e}");
+}
+
+#[test]
+fn the_window_does_not_call_two_cut_files_the_same() {
+    let mut w = Window::new(Lang::En);
+    let old = file("cut-old.gtl", CUT);
+    assert!(w.add_layer(&old));
+    assert!(w.compare_with(&file("cut-new.gtl", CUT)));
+    assert!(w.report.contains(&Report::Inconclusive), "{:?}", w.report);
+}

@@ -8,7 +8,8 @@
 //! so everything here is tested as plain code.
 
 use crate::align::{
-    all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
+    all_empty, compare_boxes, copper_index, holes_outside, holes_without_copper, no_holes, role_of,
+    slots_outside, Role,
 };
 use crate::compose::{gerber_scene, Compose};
 use crate::diff::{compare, Difference, DEFAULT_RESOLUTION_MM};
@@ -441,6 +442,12 @@ pub fn layer_warnings(layer: &LayerView, lang: Lang) -> Vec<Report> {
             message,
         })
         .collect()
+}
+
+/// Whether a layer may not be the whole of what its file means: something is not drawn as it says, or the reader doubts the file.
+fn unsure(layer: &LayerView) -> bool {
+    let said: Vec<Diagnostic> = layer.warnings.iter().map(|(d, _)| d.clone()).collect();
+    !layer.scene.notes.is_empty() || crate::doubtful(&said)
 }
 
 /// The ruler of the window: two clicks on the selected layer.
@@ -900,9 +907,8 @@ impl Window {
         let mut report = vec![first];
         report.extend(layer_warnings(old, self.lang));
         report.extend(layer_warnings(&new, self.lang));
-        // nothing found in files that are not drawn as they say proves nothing
-        let notes = !old.scene.notes.is_empty() || !new.scene.notes.is_empty();
-        if difference.is_same() && notes {
+        // nothing found in files that are not drawn as they say, or that may be cut short, proves nothing
+        if difference.is_same() && (unsure(old) || unsure(&new)) {
             report.push(Report::Inconclusive);
         }
         self.report = report;
@@ -1400,20 +1406,28 @@ impl Window {
         let mut holes_checked = false;
         let layers: Vec<&LayerView> = self.layers.iter().filter(|l| !l.drill).collect();
         let roles: Vec<Role> = layers.iter().map(|l| l.role).collect();
-        if let Some(copper) =
-            copper_index(&roles, self.settings.copper_layer_by_role).map(|i| layers[i])
-        {
+        if let Some(i) = copper_index(&roles, self.settings.copper_layer_by_role) {
+            let copper = layers[i];
+            // the layer the holes are held against first, then every other copper layer
+            let mut coppers: Vec<&Scene> = vec![&copper.scene];
+            coppers.extend(
+                layers
+                    .iter()
+                    .enumerate()
+                    .filter(|(n, l)| *n != i && l.role == Role::Copper)
+                    .map(|(_, l)| &l.scene),
+            );
             for holes in self.layers.iter().filter(|l| l.drill) {
                 holes_checked = true;
                 findings.extend(holes_outside(&copper.scene, &holes.scene, &holes.name));
                 findings.extend(slots_outside(&copper.scene, &holes.scene, &holes.name));
+                if self.settings.holes_need_copper {
+                    findings.extend(holes_without_copper(&coppers, &holes.scene, &holes.name));
+                }
             }
         }
         // a layer that is not drawn as its file says, or whose file may be cut short, proves nothing about the others
-        let lossy = self.layers.iter().any(|l| {
-            let said: Vec<Diagnostic> = l.warnings.iter().map(|(d, _)| d.clone()).collect();
-            !l.scene.notes.is_empty() || crate::doubtful(&said)
-        });
+        let lossy = self.layers.iter().any(unsure);
         let holes_left = !holes_checked && self.layers.iter().any(|l| l.drill);
         let mut out = Vec::new();
         if findings.is_empty() {
@@ -1516,7 +1530,8 @@ mod tests {
 
     const COPPER: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.5*%\n%ADD11R,2.0X1.0*%\nD10*\nX00000Y00000D02*\nX100000Y00000D01*\nX100000Y100000D01*\nD11*\nX50000Y50000D03*\nM02*\n";
     const SHIFTED: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.5*%\nD10*\nX300000Y300000D02*\nX400000Y300000D01*\nM02*\n";
-    const DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX009.000Y009.000\nX005.000Y005.000\nM30\n";
+    // one hole on the upright track and one on the rectangular pad
+    const DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX010.000Y009.000\nX005.000Y005.000\nM30\n";
     const FAR_DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX090.000Y090.000\nM30\n";
 
     fn scratch(tag: &str) -> PathBuf {

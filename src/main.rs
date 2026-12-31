@@ -10,7 +10,8 @@
 mod cli_args;
 
 use eh3d_gerberviewer::align::{
-    all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
+    all_empty, compare_boxes, copper_index, holes_outside, holes_without_copper, no_holes, role_of,
+    slots_outside, Role,
 };
 use eh3d_gerberviewer::compose::{gerber_scene, Compose};
 use eh3d_gerberviewer::diff::{compare, DEFAULT_RESOLUTION_MM};
@@ -614,7 +615,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             match min_clearance(&s)? {
                 Some((g, i, j)) => println!("smallest gap: {g:.3} mm between shapes {i} and {j}"),
-                None => println!("fewer than two pads or tracks"),
+                None => println!("fewer than two separate pads or tracks to compare"),
             }
             println!("{} pads", pad_centres(&s).len());
             Ok(())
@@ -753,10 +754,22 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let settings = configured.unwrap_or_default();
             if let Some(i) = copper_index(&roles, settings.copper_layer_by_role) {
                 let copper = &layers[i].2;
+                // the layer the holes are held against first, then every other copper layer
+                let mut coppers: Vec<&Scene> = vec![copper];
+                coppers.extend(
+                    layers
+                        .iter()
+                        .enumerate()
+                        .filter(|(n, (_, _, _, r))| *n != i && *r == Role::Copper)
+                        .map(|(_, (_, _, s, _))| s),
+                );
                 for (name, _, holes, _) in scenes.iter().filter(|(_, d, _, _)| *d) {
                     holes_checked = true;
                     findings.extend(holes_outside(copper, holes, name));
                     findings.extend(slots_outside(copper, holes, name));
+                    if settings.holes_need_copper {
+                        findings.extend(holes_without_copper(&coppers, holes, name));
+                    }
                 }
             } else if !layers.is_empty() && scenes.iter().any(|(_, d, _, _)| *d) {
                 eprintln!(
@@ -786,7 +799,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             // shapes that are not the ones of the file say nothing about whether the layers line up
             if !lossy {
                 match (boxes.len() >= 2, holes_checked) {
-                    (true, _) => println!("the layers line up"),
+                    (true, false) => println!("the layers line up"),
+                    (true, true) => {
+                        println!("the layers line up");
+                        println!("the holes are inside the copper");
+                    }
                     (false, true) => println!(
                         "there are no layers to compare (fewer than two Gerber layers); the holes are inside the copper"
                     ),
