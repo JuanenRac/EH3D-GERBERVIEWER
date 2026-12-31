@@ -21,7 +21,7 @@ use eh3d_gerberviewer::gap::layer_gap;
 use eh3d_gerberviewer::lang::Msg;
 use eh3d_gerberviewer::measure::{min_clearance, min_track_width, pad_centres};
 use eh3d_gerberviewer::ruler::{ruler, Unit};
-use eh3d_gerberviewer::scene::{from_excellon, Scene, SceneOptions};
+use eh3d_gerberviewer::scene::{drill_scene, Scene, SceneOptions};
 use eh3d_gerberviewer::settings::Settings;
 use eh3d_gerberviewer::svg::{default_color, render, Layer};
 use eh3d_gerberviewer::window::job_layer;
@@ -231,7 +231,7 @@ fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool, Role), String> 
     if is_drill(path) || eh3d_gerberviewer::looks_like_drill(&text) {
         let file = eh3d_parser_excellon::parse(&text);
         report(path, &file.diagnostics)?;
-        let mut scene = from_excellon(&file);
+        let mut scene = drill_scene(&file, opts.arc_tolerance_mm);
         if eh3d_gerberviewer::doubtful(&file.diagnostics) {
             scene.notes.push(DOUBT.to_string());
         }

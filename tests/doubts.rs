@@ -233,3 +233,16 @@ fn settings_read_in_the_window_apply_to_the_layers_that_are_open() {
         w.layers[0].scene
     );
 }
+
+#[test]
+fn the_routes_of_a_drill_file_are_drawn() {
+    // a slot routed 10 mm along x, and half a circle of radius 2 given by its radius
+    let text = "M48\nMETRIC\nT1C1.0\n%\nT1\nG00X000.000Y000.000\nM15\nG01X010.000Y000.000\nG03X010.000Y004.000A2.000\nM16\nM30\n";
+    let file = eh3d_parser_excellon::parse(text);
+    let s = eh3d_gerberviewer::scene::drill_scene(&file, 0.005);
+    assert!(s.notes.is_empty(), "{:?}", s.notes);
+    let b = s.bounds();
+    assert!((b.min_x + 0.5).abs() < 0.01, "{b:?}");
+    assert!((b.max_x - 12.5).abs() < 0.01, "{b:?}");
+    assert!((b.max_y - 4.5).abs() < 0.01, "{b:?}");
+}

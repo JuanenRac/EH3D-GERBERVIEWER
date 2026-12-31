@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **The routes of a drill file are drawn** (`M15` / `G01` / `G02` / `G03` / `M16`) as tracks of the width of the tool, and checked against the copper like slots. They were only noted.
+
 ### Fixed
 
 - **A plane with thousands of clearances is cut:** the clear shapes that follow each other are taken away together, and one cut may hold ten edges for each cut of `compose_max_cuts` (a million with the usual setting). A plane with more than a few hundred holes came out solid after half a minute or more.

@@ -22,7 +22,7 @@ use crate::looks_like_drill;
 use crate::measure::{min_clearance, narrowest_track, pad_centres};
 use crate::remember;
 use crate::ruler::{measure_points, Measurement, SnapIndex, SnapKind, Snapped, Unit};
-use crate::scene::{from_excellon, Bounds, Scene, SceneOptions, Shape};
+use crate::scene::{drill_scene, Bounds, Scene, SceneOptions, Shape};
 use crate::settings::Settings;
 use crate::svg::{attribute_color, attribute_label, default_color, render, Layer as SvgLayer};
 use crate::viewport::Viewport;
@@ -546,7 +546,7 @@ pub fn layer_from_bytes(
             .filter(|d| d.severity == Severity::Error)
             .count();
         (
-            from_excellon(&file),
+            drill_scene(&file, arc_tolerance_mm),
             true,
             errors,
             grouped(&file.diagnostics),
