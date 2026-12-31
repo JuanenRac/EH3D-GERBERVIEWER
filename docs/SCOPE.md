@@ -20,7 +20,7 @@ The viewer of the suite for the files that come from a board design: it reads th
 * No decision about a machine: it does not move anything and does not make a toolpath (that is ISOCAM).
 * No editing of the layers and no writing of a Gerber or a drill file.
 * No exact drawing of an image scale (`SF`) that differs between the axes on tracks and arcs: it is listed, not drawn (see `NOT_YET.md`). A negative image is drawn inside the box of what the file draws.
-* No measure of the gap between rectangular pads or regions yet.
+* No gap between rectangular pads or regions in `measure` yet (`gap` measures it between two layers).
 * No claim that anything was proven with real boards: the evidence of every capability is `simulator` or `host-test`.
 
 ## Where it sits

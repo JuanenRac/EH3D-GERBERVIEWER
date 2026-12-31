@@ -7,11 +7,10 @@ on:
       - "**.md"
       - "images/**"
       - "docs/**"
+  # the documents are read by the tests: a pull request that changes only them runs those tests too
   pull_request:
     paths-ignore:
-      - "**.md"
       - "images/**"
-      - "docs/**"
   workflow_dispatch:
 
 concurrency:

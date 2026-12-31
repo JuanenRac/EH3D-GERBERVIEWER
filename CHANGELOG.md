@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed (build and documents)
+
+- **A pull request that changes only documents runs the tests** that read them.
+- **`build.bat` ends with an error when the build fails**, and both build scripts build the program with its window, as the releases do.
+- **The documents say what the program does:** there are no macOS binaries, the limits of the threat model, the exit code in the example settings file and the version of the shared library are corrected.
+- The tools shared by the repositories are up to date.
+- The test over a private collection of boards also composes each layer, and fails when more than half of the samples are refused.
+
 ### Added
 
 - **The routes of a drill file are drawn** (`M15` / `G01` / `G02` / `G03` / `M16`) as tracks of the width of the tool, and checked against the copper like slots. They were only noted.
