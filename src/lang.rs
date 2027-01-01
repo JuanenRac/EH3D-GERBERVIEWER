@@ -98,10 +98,18 @@ pub enum Msg {
     CompareResult,
     CompareSame,
     CompareBelow,
+    FindEmpty,
+    FindOffCentre,
+    FindNoHole,
+    FindSlotOutside,
+    FindHoleOutside,
+    FindHoleBare,
+    NotANumber,
+    OutOfRange,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 88] = [
+    pub const ALL: [Msg; 96] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -190,6 +198,14 @@ impl Msg {
         Msg::CompareResult,
         Msg::CompareSame,
         Msg::CompareBelow,
+        Msg::FindEmpty,
+        Msg::FindOffCentre,
+        Msg::FindNoHole,
+        Msg::FindSlotOutside,
+        Msg::FindHoleOutside,
+        Msg::FindHoleBare,
+        Msg::NotANumber,
+        Msg::OutOfRange,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -1075,6 +1091,86 @@ impl Msg {
                 "形状并不相同，但差异小于 {0} mm 像素",
                 "As formas não são as mesmas, mas a diferença é inferior ao píxel de {0} mm",
             ],
+            Msg::FindEmpty => [
+                "has nothing to draw",
+                "no tiene nada que dibujar",
+                "hat nichts zu zeichnen",
+                "n'a rien à dessiner",
+                "non ha nulla da disegnare",
+                "描画するものがありません",
+                "没有可绘制的内容",
+                "não tem nada para desenhar",
+            ],
+            Msg::FindOffCentre => [
+                "its centre is {0} mm in x and {1} mm in y from the centre of {2} (more than {3} mm)",
+                "su centro está a {0} mm en x y {1} mm en y del centro de {2} (más de {3} mm)",
+                "ihre Mitte liegt {0} mm in x und {1} mm in y von der Mitte von {2} entfernt (mehr als {3} mm)",
+                "son centre est à {0} mm en x et {1} mm en y du centre de {2} (plus de {3} mm)",
+                "il suo centro è a {0} mm in x e {1} mm in y dal centro di {2} (più di {3} mm)",
+                "中心が {2} の中心から x 方向に {0} mm、y 方向に {1} mm ずれています（{3} mm 超）",
+                "其中心与 {2} 的中心在 x 方向相差 {0} mm、y 方向相差 {1} mm（超过 {3} mm）",
+                "o seu centro está a {0} mm em x e {1} mm em y do centro de {2} (mais de {3} mm)",
+            ],
+            Msg::FindNoHole => [
+                "has no hole and no slot to check",
+                "no tiene ningún taladro ni ranura que comprobar",
+                "hat weder Bohrung noch Langloch zum Prüfen",
+                "n'a ni trou ni fente à vérifier",
+                "non ha fori né asole da controllare",
+                "確認する穴も長穴もありません",
+                "没有可检查的孔或槽",
+                "não tem furos nem rasgos para verificar",
+            ],
+            Msg::FindSlotOutside => [
+                "the slot of {0} mm from ({1}, {2}) to ({3}, {4}) is not inside the copper",
+                "la ranura de {0} mm de ({1}, {2}) a ({3}, {4}) no queda dentro del cobre",
+                "das Langloch von {0} mm von ({1}, {2}) bis ({3}, {4}) liegt nicht im Kupfer",
+                "la fente de {0} mm de ({1}, {2}) à ({3}, {4}) n'est pas dans le cuivre",
+                "l'asola di {0} mm da ({1}, {2}) a ({3}, {4}) non è dentro il rame",
+                "({1}, {2}) から ({3}, {4}) までの {0} mm の長穴が銅箔の内側にありません",
+                "从 ({1}, {2}) 到 ({3}, {4}) 的 {0} mm 槽不在铜层内",
+                "o rasgo de {0} mm de ({1}, {2}) a ({3}, {4}) não está dentro do cobre",
+            ],
+            Msg::FindHoleOutside => [
+                "the hole of {0} mm at ({1}, {2}) is not inside the copper",
+                "el taladro de {0} mm en ({1}, {2}) no queda dentro del cobre",
+                "die Bohrung von {0} mm bei ({1}, {2}) liegt nicht im Kupfer",
+                "le trou de {0} mm en ({1}, {2}) n'est pas dans le cuivre",
+                "il foro di {0} mm in ({1}, {2}) non è dentro il rame",
+                "({1}, {2}) の {0} mm の穴が銅箔の内側にありません",
+                "位于 ({1}, {2}) 的 {0} mm 孔不在铜层内",
+                "o furo de {0} mm em ({1}, {2}) não está dentro do cobre",
+            ],
+            Msg::FindHoleBare => [
+                "the hole of {0} mm at ({1}, {2}) has no copper under it",
+                "el taladro de {0} mm en ({1}, {2}) no tiene cobre debajo",
+                "unter der Bohrung von {0} mm bei ({1}, {2}) ist kein Kupfer",
+                "le trou de {0} mm en ({1}, {2}) n'a pas de cuivre sous lui",
+                "sotto il foro di {0} mm in ({1}, {2}) non c'è rame",
+                "({1}, {2}) の {0} mm の穴の下に銅箔がありません",
+                "位于 ({1}, {2}) 的 {0} mm 孔下方没有铜",
+                "o furo de {0} mm em ({1}, {2}) não tem cobre por baixo",
+            ],
+            Msg::NotANumber => [
+                "'{0}' is not a number",
+                "'{0}' no es un número",
+                "'{0}' ist keine Zahl",
+                "'{0}' n'est pas un nombre",
+                "'{0}' non è un numero",
+                "'{0}' は数値ではありません",
+                "'{0}' 不是数字",
+                "'{0}' não é um número",
+            ],
+            Msg::OutOfRange => [
+                "{0} must be from {1} to {2}",
+                "{0} debe estar entre {1} y {2}",
+                "{0} muss zwischen {1} und {2} liegen",
+                "{0} doit être compris entre {1} et {2}",
+                "{0} deve essere compreso tra {1} e {2}",
+                "{0} は {1} から {2} の範囲でなければなりません",
+                "{0} 必须在 {1} 到 {2} 之间",
+                "{0} deve estar entre {1} e {2}",
+            ],
         }
     }
 
@@ -1084,9 +1180,275 @@ impl Msg {
     }
 }
 
+/// What a layer can say it does not draw exactly: the English text the scene carries and the same in Spanish, German, French, Italian, Japanese,
+/// Chinese and Portuguese.
+const NOTES: &[(&str, [&str; 7])] = &[
+    (
+        "a macro aperture is not drawn",
+        [
+            "no se dibuja una apertura de macro",
+            "eine Makroblende wird nicht gezeichnet",
+            "une ouverture de macro n'est pas dessinée",
+            "un'apertura macro non è disegnata",
+            "マクロアパーチャは描画されません",
+            "宏光圈未绘制",
+            "uma abertura de macro não é desenhada",
+        ],
+    ),
+    (
+        "a block aperture is not drawn",
+        [
+            "no se dibuja una apertura de bloque",
+            "eine Blockblende wird nicht gezeichnet",
+            "une ouverture de bloc n'est pas dessinée",
+            "un'apertura a blocco non è disegnata",
+            "ブロックアパーチャは描画されません",
+            "块光圈未绘制",
+            "uma abertura de bloco não é desenhada",
+        ],
+    ),
+    (
+        "a track with no usable aperture is not drawn",
+        [
+            "no se dibuja una pista sin apertura utilizable",
+            "eine Bahn ohne nutzbare Blende wird nicht gezeichnet",
+            "une piste sans ouverture utilisable n'est pas dessinée",
+            "una pista senza apertura utilizzabile non è disegnata",
+            "使えるアパーチャのないトラックは描画されません",
+            "没有可用光圈的走线未绘制",
+            "uma pista sem abertura utilizável não é desenhada",
+        ],
+    ),
+    (
+        "an arc with no round pen is not drawn",
+        [
+            "no se dibuja un arco sin pluma redonda",
+            "ein Bogen ohne runde Blende wird nicht gezeichnet",
+            "un arc sans plume ronde n'est pas dessiné",
+            "un arco senza penna tonda non è disegnato",
+            "丸いペンのない円弧は描画されません",
+            "没有圆形笔的圆弧未绘制",
+            "um arco sem caneta redonda não é desenhado",
+        ],
+    ),
+    (
+        "a track with an obround pen is drawn with the rectangle that holds the pen",
+        [
+            "una pista con pluma ovalada se dibuja con el rectángulo que contiene la pluma",
+            "eine Bahn mit länglicher Blende wird mit dem umschließenden Rechteck gezeichnet",
+            "une piste à plume oblongue est dessinée avec le rectangle qui contient la plume",
+            "una pista con penna ovale è disegnata con il rettangolo che contiene la penna",
+            "長円ペンのトラックは、ペンを囲む長方形で描画されます",
+            "使用长圆形笔的走线按包含该笔的矩形绘制",
+            "uma pista com caneta oblonga é desenhada com o retângulo que contém a caneta",
+        ],
+    ),
+    (
+        "a negative image is drawn as positive",
+        [
+            "una imagen negativa se dibuja como positiva",
+            "ein Negativbild wird als Positiv gezeichnet",
+            "une image négative est dessinée en positif",
+            "un'immagine negativa è disegnata come positiva",
+            "ネガ画像はポジとして描画されます",
+            "负片图像按正片绘制",
+            "uma imagem negativa é desenhada como positiva",
+        ],
+    ),
+    (
+        "the offset, scale, mirror, turn or axis exchange of the whole image is not applied",
+        [
+            "no se aplica el desplazamiento, la escala, el espejo, el giro ni el cambio de ejes de toda la imagen",
+            "Versatz, Skalierung, Spiegelung, Drehung oder Achsentausch des ganzen Bildes werden nicht angewendet",
+            "le décalage, l'échelle, le miroir, la rotation ou l'échange d'axes de toute l'image n'est pas appliqué",
+            "lo spostamento, la scala, lo specchio, la rotazione o lo scambio di assi dell'intera immagine non è applicato",
+            "画像全体のオフセット、拡大縮小、ミラー、回転、軸の入れ替えは適用されません",
+            "整个图像的偏移、缩放、镜像、旋转或轴交换未应用",
+            "o deslocamento, a escala, o espelho, a rotação ou a troca de eixos de toda a imagem não é aplicado",
+        ],
+    ),
+    (
+        "an image scale that differs between the axes is not drawn on tracks and arcs",
+        [
+            "una escala de imagen distinta en cada eje no se aplica a pistas ni arcos",
+            "eine je Achse verschiedene Bildskalierung wird bei Bahnen und Bögen nicht gezeichnet",
+            "une échelle d'image différente selon les axes n'est pas appliquée aux pistes ni aux arcs",
+            "una scala dell'immagine diversa tra gli assi non è applicata a piste e archi",
+            "軸ごとに異なる画像倍率は、トラックと円弧には反映されません",
+            "各轴不同的图像缩放不会应用到走线和圆弧",
+            "uma escala de imagem diferente entre os eixos não é aplicada a pistas nem arcos",
+        ],
+    ),
+    (
+        "a flash with no aperture selected is not drawn",
+        [
+            "no se dibuja un disparo sin apertura seleccionada",
+            "ein Blitz ohne gewählte Blende wird nicht gezeichnet",
+            "un flash sans ouverture sélectionnée n'est pas dessiné",
+            "un flash senza apertura selezionata non è disegnato",
+            "アパーチャを選んでいないフラッシュは描画されません",
+            "未选择光圈的闪绘未绘制",
+            "um disparo sem abertura selecionada não é desenhado",
+        ],
+    ),
+    (
+        "step and repeat is not drawn",
+        [
+            "no se dibuja la repetición (step and repeat)",
+            "Step-and-Repeat wird nicht gezeichnet",
+            "la répétition (step and repeat) n'est pas dessinée",
+            "la ripetizione (step and repeat) non è disegnata",
+            "ステップ＆リピートは描画されません",
+            "步进重复未绘制",
+            "a repetição (step and repeat) não é desenhada",
+        ],
+    ),
+    (
+        "a part of a route of the drill file is not drawn",
+        [
+            "no se dibuja una parte de un fresado del fichero de taladros",
+            "ein Teil einer Fräsbahn der Bohrdatei wird nicht gezeichnet",
+            "une partie d'un détourage du fichier de perçage n'est pas dessinée",
+            "una parte di una fresatura del file di foratura non è disegnata",
+            "ドリルファイルのルートの一部は描画されません",
+            "钻孔文件的部分铣削路径未绘制",
+            "uma parte de uma fresagem do ficheiro de furação não é desenhada",
+        ],
+    ),
+    (
+        eh3d_geometry::scene::SHAPE_LIMIT_NOTE,
+        [
+            "la capa tiene más formas de las que permite el límite: el resto no se ha dibujado",
+            "die Lage hat mehr Formen, als die Grenze erlaubt: der Rest wurde nicht gezeichnet",
+            "la couche a plus de formes que la limite ne le permet : le reste n'a pas été dessiné",
+            "il livello ha più forme di quante il limite consenta: il resto non è stato disegnato",
+            "レイヤーの図形数が上限を超えたため、残りは描画されていません",
+            "图层的图形数超过上限：其余部分未绘制",
+            "a camada tem mais formas do que o limite permite: o resto não foi desenhado",
+        ],
+    ),
+    (
+        "clear polarity is drawn as dark",
+        [
+            "la polaridad clara se dibuja como oscura",
+            "helle Polarität wird als dunkel gezeichnet",
+            "la polarité claire est dessinée en foncé",
+            "la polarità chiara è disegnata come scura",
+            "クリア極性はダークとして描画されます",
+            "透明极性按暗极性绘制",
+            "a polaridade clara é desenhada como escura",
+        ],
+    ),
+    (
+        "the hole of an aperture is not drawn",
+        [
+            "no se dibuja el agujero de una apertura",
+            "das Loch einer Blende wird nicht gezeichnet",
+            "le trou d'une ouverture n'est pas dessiné",
+            "il foro di un'apertura non è disegnato",
+            "アパーチャの穴は描画されません",
+            "光圈的孔未绘制",
+            "o furo de uma abertura não é desenhado",
+        ],
+    ),
+    (
+        "a polygon aperture is drawn as a circle",
+        [
+            "una apertura poligonal se dibuja como un círculo",
+            "eine Polygonblende wird als Kreis gezeichnet",
+            "une ouverture polygonale est dessinée comme un cercle",
+            "un'apertura poligonale è disegnata come un cerchio",
+            "多角形アパーチャは円として描画されます",
+            "多边形光圈按圆形绘制",
+            "uma abertura poligonal é desenhada como um círculo",
+        ],
+    ),
+    (
+        "a mirror of the apertures is not drawn",
+        [
+            "no se dibuja el espejo de las aperturas",
+            "eine Spiegelung der Blenden wird nicht gezeichnet",
+            "un miroir des ouvertures n'est pas dessiné",
+            "lo specchio delle aperture non è disegnato",
+            "アパーチャのミラーは描画されません",
+            "光圈镜像未绘制",
+            "o espelho das aberturas não é desenhado",
+        ],
+    ),
+    (
+        "a rotation of the apertures is not drawn",
+        [
+            "no se dibuja el giro de las aperturas",
+            "eine Drehung der Blenden wird nicht gezeichnet",
+            "une rotation des ouvertures n'est pas dessinée",
+            "la rotazione delle aperture non è disegnata",
+            "アパーチャの回転は描画されません",
+            "光圈旋转未绘制",
+            "a rotação das aberturas não é desenhada",
+        ],
+    ),
+    (
+        "a scale of the apertures is not drawn",
+        [
+            "no se dibuja la escala de las aperturas",
+            "eine Skalierung der Blenden wird nicht gezeichnet",
+            "une mise à l'échelle des ouvertures n'est pas dessinée",
+            "la scala delle aperture non è disegnata",
+            "アパーチャの拡大縮小は描画されません",
+            "光圈缩放未绘制",
+            "a escala das aberturas não é desenhada",
+        ],
+    ),
+    (
+        "a hole with a tool that is not defined was left out",
+        [
+            "se ha omitido un taladro con una herramienta no definida",
+            "eine Bohrung mit nicht definiertem Werkzeug wurde ausgelassen",
+            "un trou avec un outil non défini a été omis",
+            "un foro con un utensile non definito è stato omesso",
+            "定義されていない工具の穴は省かれました",
+            "使用未定义刀具的孔已略去",
+            "um furo com uma ferramenta não definida foi omitido",
+        ],
+    ),
+    (
+        "a hole with a tool that is not defined has no diameter",
+        [
+            "un taladro con una herramienta no definida no tiene diámetro",
+            "eine Bohrung mit nicht definiertem Werkzeug hat keinen Durchmesser",
+            "un trou avec un outil non défini n'a pas de diamètre",
+            "un foro con un utensile non definito non ha diametro",
+            "定義されていない工具の穴には直径がありません",
+            "使用未定义刀具的孔没有直径",
+            "um furo com uma ferramenta não definida não tem diâmetro",
+        ],
+    ),
+];
+
+/// A note of a layer in a language; one that is not in the list is given back as it is.
+pub fn note_text(note: &str, lang: Lang) -> &str {
+    let at = lang as usize;
+    match NOTES.iter().find(|(english, _)| *english == note) {
+        Some((_, other)) if at > 0 => other[at - 1],
+        _ => note,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_note_of_a_layer_is_told_in_each_of_the_eight_languages() {
+        for (english, other) in NOTES {
+            assert!(
+                other.iter().all(|text| !text.is_empty() && text != english),
+                "{english}"
+            );
+        }
+        assert_eq!(note_text(NOTES[0].0, Lang::En), NOTES[0].0);
+        assert_eq!(note_text(NOTES[0].0, Lang::Es), NOTES[0].1[0]);
+    }
 
     #[test]
     fn every_sentence_has_a_text_in_each_of_the_eight_languages() {

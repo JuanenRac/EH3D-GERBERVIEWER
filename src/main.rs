@@ -101,6 +101,7 @@ compare): that is inconclusive, not a pass; inconclusive_exit_zero = yes in the 
 
 Step and repeat blocks are drawn as their copies; clear polarity, block apertures, aperture holes and macro primitives that clear are composed (compose_layers = no lists them
 as not drawn). render, info, measure, check, ruler, gap and diff read the settings of --config FILE (step_repeat_max_commands limits the copies).
+The unit of the settings (unit = mm, in or mil) is that of ruler: measure always writes millimetres.
 
 render and check take --function LAYER=FUNCTION, once for each layer whose file does not say what it is or says it wrong, with LAYER written as in the list of layers and FUNCTION one
 of copper-top, copper-bottom, copper-inner, mask, legend, paste, outline.

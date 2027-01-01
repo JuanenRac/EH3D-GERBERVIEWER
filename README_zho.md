@@ -131,7 +131,7 @@ every command also takes [--max-bytes N] [--arc-tolerance MM]
 
 ## ⚙️ 配置
 
-用户调整的值保存在由 `键 = 值` 行组成的配置文件中（`examples/gerberview.cfg` 列出每个键及其默认值和范围）：标尺的吸附容差、测量单位、图层的不透明度，以及图层数和比较对数的上限。它还包含步进重复副本的上限（`step_repeat_max_commands`）以及图层合成的设置（`compose_layers`、`compose_max_items`、`compose_max_cuts`、`window_fill_max_work`）。命令 `render`、`info`、`measure`、`check`、`ruler` 和 `gap` 用 `--config 文件` 读取它；超出范围的值、未知的键或重复写的键都会报错并指出所在行。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-gerberview help`）。固定的限制是代码中的具名常量，并有测试覆盖。
+用户调整的值保存在由 `键 = 值` 行组成的配置文件中（`examples/gerberview.cfg` 列出每个键及其默认值和范围）：标尺的吸附容差、测量单位、图层的不透明度，以及图层数和比较对数的上限。它还包含步进重复副本的上限（`step_repeat_max_commands`）以及图层合成的设置（`compose_layers`、`compose_max_items`、`compose_max_cuts`、`compose_max_edges`、`window_fill_max_work`）。命令 `render`、`info`、`measure`、`check`、`ruler` 和 `gap` 用 `--config 文件` 读取它；超出范围的值、未知的键或重复写的键都会报错并指出所在行。其余内容通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-gerberview help`）。固定的限制是代码中的具名常量，并有测试覆盖。
 
 ## 🚀 快速开始
 

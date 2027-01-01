@@ -37,10 +37,8 @@ pub const DEFAULT_MAX_CUTS: usize = 100_000;
 /// points. An aperture of a macro of a real board asks for a few dozen.
 const FLASH_WORK_PER_ITEM: usize = 20;
 
-/// The edges one cut may have for each cut of `max_cuts`: with the usual setting a plane can take clearances of a million edges at once.
-const EDGES_PER_CUT: usize = 10;
-/// The least edges one cut may have, however small `max_cuts` is.
-const MIN_CUT_EDGES: usize = 100_000;
+/// The most edges one cut may work on, when the settings say nothing: a plane can take clearances of a million edges at once.
+pub const DEFAULT_MAX_EDGES: usize = 1_000_000;
 /// The most clear shapes taken away in one operation, and the most groups of them that are still open to one more.
 const GROUP_SHAPES: usize = 4_000;
 const OPEN_GROUPS: usize = 8;
@@ -71,6 +69,8 @@ pub struct Compose {
     pub max_items: usize,
     /// The most times a clear shape cuts a shape.
     pub max_cuts: usize,
+    /// The most edges one cut may work on.
+    pub max_edges: usize,
 }
 
 impl Default for Compose {
@@ -80,6 +80,7 @@ impl Default for Compose {
             max_repeated: crate::repeat::DEFAULT_MAX_COMMANDS,
             max_items: DEFAULT_MAX_ITEMS,
             max_cuts: DEFAULT_MAX_CUTS,
+            max_edges: DEFAULT_MAX_EDGES,
         }
     }
 }
@@ -1007,10 +1008,7 @@ fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Sce
     let mut cutter = Cutter {
         tolerance: options.arc_tolerance_mm,
         left: compose.max_cuts,
-        max_edges: compose
-            .max_cuts
-            .saturating_mul(EDGES_PER_CUT)
-            .max(MIN_CUT_EDGES),
+        max_edges: compose.max_edges,
     };
     let mut layer = Canvas { pieces: Vec::new() };
     // the clear shapes since the last dark one, taken away together

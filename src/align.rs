@@ -15,7 +15,73 @@ const RIM_MM: f64 = 0.05;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
     pub layer: String,
+    /// The sentence in English, as the command line writes it.
     pub message: String,
+    /// What was found and its numbers, for a sentence in another language.
+    pub what: What,
+}
+
+/// What a check can find. Lengths are millimetres.
+#[derive(Debug, Clone, PartialEq)]
+pub enum What {
+    NothingToDraw,
+    OffCentre {
+        dx: f64,
+        dy: f64,
+        first: String,
+        tolerance_mm: f64,
+    },
+    NoHole,
+    SlotOutside {
+        w: f64,
+        from: (f64, f64),
+        to: (f64, f64),
+    },
+    HoleOutside {
+        diameter: f64,
+        at: (f64, f64),
+    },
+    HoleWithoutCopper {
+        diameter: f64,
+        at: (f64, f64),
+    },
+}
+
+impl What {
+    fn english(&self) -> String {
+        match self {
+            What::NothingToDraw => "has nothing to draw".into(),
+            What::OffCentre {
+                dx,
+                dy,
+                first,
+                tolerance_mm,
+            } => format!("its centre is {dx:+.3} mm in x and {dy:+.3} mm in y from the centre of {first} (more than {tolerance_mm} mm)"),
+            What::NoHole => "has no hole and no slot to check".into(),
+            What::SlotOutside { w, from, to } => format!(
+                "the slot of {w:.2} mm from ({:.3}, {:.3}) to ({:.3}, {:.3}) is not inside the copper",
+                from.0, from.1, to.0, to.1
+            ),
+            What::HoleOutside { diameter, at } => format!(
+                "the hole of {diameter:.2} mm at ({:.3}, {:.3}) is not inside the copper",
+                at.0, at.1
+            ),
+            What::HoleWithoutCopper { diameter, at } => format!(
+                "the hole of {diameter:.2} mm at ({:.3}, {:.3}) has no copper under it",
+                at.0, at.1
+            ),
+        }
+    }
+}
+
+impl Finding {
+    fn new(layer: &str, what: What) -> Finding {
+        Finding {
+            layer: layer.to_string(),
+            message: what.english(),
+            what,
+        }
+    }
 }
 
 /// Compares the centre of every layer with the centre of the first one (the sizes are not compared). `tolerance_mm` is how much a centre may differ.
@@ -28,10 +94,7 @@ pub fn compare_boxes(layers: &[(String, Bounds)], tolerance_mm: f64) -> Vec<Find
     };
     for (at, (name, b)) in layers.iter().enumerate() {
         if b.is_empty() {
-            out.push(Finding {
-                layer: name.clone(),
-                message: "has nothing to draw".into(),
-            });
+            out.push(Finding::new(name, What::NothingToDraw));
             continue;
         }
         // the reference is skipped by its place in the list: two layers can have the same name
@@ -41,7 +104,13 @@ pub fn compare_boxes(layers: &[(String, Bounds)], tolerance_mm: f64) -> Vec<Find
         let (c0, c1) = (first.center(), b.center());
         let (dx, dy) = (c1.0 - c0.0, c1.1 - c0.1);
         if dx.abs() > tolerance_mm || dy.abs() > tolerance_mm {
-            out.push(Finding { layer: name.clone(), message: format!("its centre is {dx:+.3} mm in x and {dy:+.3} mm in y from the centre of {first_name} (more than {tolerance_mm} mm)") });
+            let what = What::OffCentre {
+                dx,
+                dy,
+                first: first_name.clone(),
+                tolerance_mm,
+            };
+            out.push(Finding::new(name, what));
         }
     }
     out
@@ -54,10 +123,7 @@ pub fn all_empty(layers: &[(String, Bounds)]) -> Vec<Finding> {
     }
     layers
         .iter()
-        .map(|(name, _)| Finding {
-            layer: name.clone(),
-            message: "has nothing to draw".into(),
-        })
+        .map(|(name, _)| Finding::new(name, What::NothingToDraw))
         .collect()
 }
 
@@ -67,10 +133,7 @@ pub fn no_holes(holes: &Scene, layer: &str) -> Option<Finding> {
         .shapes
         .iter()
         .any(|s| matches!(s, Shape::Disc { .. } | Shape::Stroke { .. }));
-    (!any).then(|| Finding {
-        layer: layer.to_string(),
-        message: "has no hole and no slot to check".into(),
-    })
+    (!any).then(|| Finding::new(layer, What::NoHole))
 }
 
 /// The slots (the strokes of a drill file) that lie outside the box of `copper`, as one finding each.
@@ -91,11 +154,13 @@ pub fn slots_outside(copper: &Scene, holes: &Scene, layer: &str) -> Vec<Finding>
                 || y0.min(*y1) - r < b.min_y
                 || y0.max(*y1) + r > b.max_y
         })
-        .map(|(x0, y0, x1, y1, w)| Finding {
-            layer: layer.to_string(),
-            message: format!(
-                "the slot of {w:.2} mm from ({x0:.3}, {y0:.3}) to ({x1:.3}, {y1:.3}) is not inside the copper"
-            ),
+        .map(|(x0, y0, x1, y1, w)| {
+            let what = What::SlotOutside {
+                w,
+                from: (x0, y0),
+                to: (x1, y1),
+            };
+            Finding::new(layer, what)
         })
         .collect()
 }
@@ -116,12 +181,12 @@ pub fn holes_outside(copper: &Scene, holes: &Scene, layer: &str) -> Vec<Finding>
         .filter(|(x, y, r)| {
             b.is_empty() || x - r < b.min_x || x + r > b.max_x || y - r < b.min_y || y + r > b.max_y
         })
-        .map(|(x, y, r)| Finding {
-            layer: layer.to_string(),
-            message: format!(
-                "the hole of {:.2} mm at ({x:.3}, {y:.3}) is not inside the copper",
-                r * 2.0
-            ),
+        .map(|(x, y, r)| {
+            let what = What::HoleOutside {
+                diameter: r * 2.0,
+                at: (x, y),
+            };
+            Finding::new(layer, what)
         })
         .collect()
 }
@@ -175,12 +240,12 @@ pub fn holes_without_copper(copper: &[&Scene], holes: &Scene, layer: &str) -> Ve
                 && y + r <= area.max_y
                 && !on_copper(*x, *y, *r)
         })
-        .map(|(x, y, r)| Finding {
-            layer: layer.to_string(),
-            message: format!(
-                "the hole of {:.2} mm at ({x:.3}, {y:.3}) has no copper under it",
-                r * 2.0
-            ),
+        .map(|(x, y, r)| {
+            let what = What::HoleWithoutCopper {
+                diameter: r * 2.0,
+                at: (x, y),
+            };
+            Finding::new(layer, what)
         })
         .collect()
 }
