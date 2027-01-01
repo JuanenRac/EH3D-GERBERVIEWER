@@ -37,6 +37,8 @@ pub struct Settings {
     pub compose_max_items: usize,
     /// The most times a clear shape cuts a shape of a composed layer.
     pub compose_max_cuts: usize,
+    /// The most edges one cut of a clear shape may work on.
+    pub compose_max_edges: usize,
     /// The most work the window spends filling the regions of one layer; a region past it is drawn as an outline and said.
     pub window_fill_max_work: usize,
     /// Whether `check` holds the holes against the layer that is copper (by its attribute or its name) and not against the first layer given.
@@ -68,6 +70,7 @@ impl Default for Settings {
             compose_layers: true,
             compose_max_items: crate::compose::DEFAULT_MAX_ITEMS,
             compose_max_cuts: crate::compose::DEFAULT_MAX_CUTS,
+            compose_max_edges: crate::compose::DEFAULT_MAX_EDGES,
             window_fill_max_work: crate::draw::DEFAULT_FILL_MAX_WORK,
         }
     }
@@ -111,6 +114,7 @@ impl Settings {
             max_repeated: self.step_repeat_max_commands,
             max_items: self.compose_max_items,
             max_cuts: self.compose_max_cuts,
+            max_edges: self.compose_max_edges,
         }
     }
 
@@ -171,6 +175,9 @@ impl Settings {
                 }
                 "compose_max_cuts" => {
                     s.compose_max_cuts = whole(value, key, 0, 10_000_000).map_err(wrap)?
+                }
+                "compose_max_edges" => {
+                    s.compose_max_edges = whole(value, key, 1_000, 100_000_000).map_err(wrap)?
                 }
                 "window_fill_max_work" => {
                     s.window_fill_max_work = whole(value, key, 0, 100_000_000).map_err(wrap)?

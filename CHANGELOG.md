@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **`compose_max_edges`** (1 000 000 by default): the most edges one cut of a clear shape may work on has a setting of its own; it was taken from `compose_max_cuts`.
+
+### Fixed
+
+- **The window tells what the check finds, what a layer does not draw exactly and a value that is not valid in the eight languages (fix):** these sentences were in English inside a translated frame. The command line stays in English.
+- **The help says that the unit of the settings is that of `ruler`:** `measure` always writes millimetres.
+
 ### Fixed (build and documents)
 
 - **A pull request that changes only documents runs the tests** that read them.
@@ -18,7 +27,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
-- **A plane with thousands of clearances is cut:** the clear shapes that follow each other are taken away together, and one cut may hold ten edges for each cut of `compose_max_cuts` (a million with the usual setting). A plane with more than a few hundred holes came out solid after half a minute or more.
+- **A plane with thousands of clearances is cut:** the clear shapes that follow each other are taken away together, and one cut may hold a million edges with the usual settings. A plane with more than a few hundred holes came out solid after half a minute or more.
 - **`render` cannot destroy a file:** the picture must end in `.svg`, and one that is there is written over only with `--replace`. A layer given in the place of the picture (`.ger`, `.pho`, `.art`, `.nc`, `.txt`) was replaced by the picture.
 - **The window asks before it writes over a picture** (asking for it again writes it) and writes it whole, through a file beside it.
 - **The holes are held against the copper itself:** `check` and the window tell a hole that is inside the box of the copper and has no copper under it (at its centre or round its rim, in any copper layer), as a drill file that is shifted or mirrored does. The setting `holes_need_copper = no` leaves only the box, for boards with mounting holes in the same file.

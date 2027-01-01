@@ -131,7 +131,7 @@ every command also takes [--max-bytes N] [--arc-tolerance MM]
 
 ## ⚙️ 設定
 
-利用者が調整する値は `キー = 値` の行からなる設定ファイルにあります（`examples/gerberview.cfg` に各キーの既定値と範囲を載せています）：定規のスナップ許容値、測定の単位、レイヤーの不透明度、レイヤー数と比較ペア数の上限。ステップ＆リピートのコピーの上限（`step_repeat_max_commands`）とレイヤーの合成（`compose_layers`、`compose_max_items`、`compose_max_cuts`、`window_fill_max_work`）もここにあります。`render`、`info`、`measure`、`check`、`ruler`、`gap` コマンドは `--config FILE` で読み込みます。範囲外の値、未知のキー、二重に書かれたキーは、その行を示すエラーになります。それ以外はコマンドラインの引数で渡し（インターフェースを参照）、各既定値はコマンドのヘルプ（`eh3d-gerberview help`）に書かれています。固定の上限はコード内の名前付き定数で、テストで確認されています。
+利用者が調整する値は `キー = 値` の行からなる設定ファイルにあります（`examples/gerberview.cfg` に各キーの既定値と範囲を載せています）：定規のスナップ許容値、測定の単位、レイヤーの不透明度、レイヤー数と比較ペア数の上限。ステップ＆リピートのコピーの上限（`step_repeat_max_commands`）とレイヤーの合成（`compose_layers`、`compose_max_items`、`compose_max_cuts`、`compose_max_edges`、`window_fill_max_work`）もここにあります。`render`、`info`、`measure`、`check`、`ruler`、`gap` コマンドは `--config FILE` で読み込みます。範囲外の値、未知のキー、二重に書かれたキーは、その行を示すエラーになります。それ以外はコマンドラインの引数で渡し（インターフェースを参照）、各既定値はコマンドのヘルプ（`eh3d-gerberview help`）に書かれています。固定の上限はコード内の名前付き定数で、テストで確認されています。
 
 ## 🚀 クイックスタート
 

@@ -9,14 +9,14 @@
 
 use crate::align::{
     all_empty, compare_boxes, copper_index, holes_outside, holes_without_copper, no_holes, role_of,
-    slots_outside, Role,
+    slots_outside, Role, What,
 };
 use crate::compose::{gerber_scene, Compose};
 use crate::diff::{compare, Difference, DEFAULT_RESOLUTION_MM};
 use crate::draw::{paint_layers, Drawing, Map, Paint, Painted, DEFAULT_FILL_MAX_WORK};
 use crate::eh3dfile::{self, JobFile};
 use crate::function::Function;
-use crate::lang::{fill, Lang, Msg};
+use crate::lang::{fill, note_text, Lang, Msg};
 use crate::layers::{Layer as StackLayer, Stack, Warning};
 use crate::looks_like_drill;
 use crate::measure::{min_clearance, narrowest_track, pad_centres};
@@ -72,6 +72,13 @@ pub struct Values {
     pub arc_tolerance_mm: f64,
 }
 
+/// Why a value typed in the parameters is not taken.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BadWhy {
+    NotANumber(String),
+    OutOfRange { n: f64, lo: f64, hi: f64 },
+}
+
 /// What the window last said to the person.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
@@ -89,7 +96,7 @@ pub enum Status {
     Failed(String),
     BadValue {
         label: Msg,
-        why: String,
+        why: BadWhy,
     },
     SameFile,
     NotSvg,
@@ -146,6 +153,17 @@ impl Status {
             Status::NoLayer => Msg::NoLayer.tr(lang).to_string(),
             Status::Failed(why) => fill(Msg::Failed.tr(lang), &[why.as_str()]),
             Status::BadValue { label, why } => {
+                let why = match why {
+                    BadWhy::NotANumber(text) => fill(Msg::NotANumber.tr(lang), &[text.as_str()]),
+                    BadWhy::OutOfRange { n, lo, hi } => fill(
+                        Msg::OutOfRange.tr(lang),
+                        &[
+                            n.to_string().as_str(),
+                            lo.to_string().as_str(),
+                            hi.to_string().as_str(),
+                        ],
+                    ),
+                };
                 fill(Msg::BadValue.tr(lang), &[label.tr(lang), why.as_str()])
             }
             Status::SameFile => Msg::SameFile.tr(lang).to_string(),
@@ -199,6 +217,11 @@ pub enum Report {
         layer: String,
         message: String,
     },
+    /// What the check of the layers found, told in the language of the person when it is shown.
+    Check {
+        layer: String,
+        what: What,
+    },
     /// Something the project says after a save (a signature that no longer holds).
     Notice(String),
     /// What two revisions differ in.
@@ -242,6 +265,10 @@ impl Report {
                 Msg::ReportFinding.tr(lang),
                 &[layer.as_str(), message.as_str()],
             ),
+            Report::Check { layer, what } => fill(
+                Msg::ReportFinding.tr(lang),
+                &[layer.as_str(), finding_text(what, lang).as_str()],
+            ),
             Report::Notice(text) => text.clone(),
             Report::Compared {
                 removed_mm2,
@@ -269,6 +296,7 @@ impl Report {
         matches!(
             self,
             Report::Finding { .. }
+                | Report::Check { .. }
                 | Report::NothingChecked
                 | Report::Inconclusive
                 | Report::NotCompared(_)
@@ -276,6 +304,54 @@ impl Report {
                 | Report::Compared { .. }
                 | Report::BelowPixel(_)
         )
+    }
+}
+
+/// The sentence of a finding of the check in a language.
+fn finding_text(what: &What, lang: Lang) -> String {
+    let three = |v: f64| format!("{v:.3}");
+    match what {
+        What::NothingToDraw => Msg::FindEmpty.tr(lang).to_string(),
+        What::OffCentre {
+            dx,
+            dy,
+            first,
+            tolerance_mm,
+        } => fill(
+            Msg::FindOffCentre.tr(lang),
+            &[
+                format!("{dx:+.3}").as_str(),
+                format!("{dy:+.3}").as_str(),
+                first.as_str(),
+                tolerance_mm.to_string().as_str(),
+            ],
+        ),
+        What::NoHole => Msg::FindNoHole.tr(lang).to_string(),
+        What::SlotOutside { w, from, to } => fill(
+            Msg::FindSlotOutside.tr(lang),
+            &[
+                format!("{w:.2}").as_str(),
+                three(from.0).as_str(),
+                three(from.1).as_str(),
+                three(to.0).as_str(),
+                three(to.1).as_str(),
+            ],
+        ),
+        What::HoleOutside { diameter, at } | What::HoleWithoutCopper { diameter, at } => {
+            let msg = if matches!(what, What::HoleOutside { .. }) {
+                Msg::FindHoleOutside
+            } else {
+                Msg::FindHoleBare
+            };
+            fill(
+                msg.tr(lang),
+                &[
+                    format!("{diameter:.2}").as_str(),
+                    three(at.0).as_str(),
+                    three(at.1).as_str(),
+                ],
+            )
+        }
     }
 }
 
@@ -424,7 +500,7 @@ pub fn layer_warnings(layer: &LayerView, lang: Lang) -> Vec<Report> {
         let said = if note == crate::compose::CUT_NOT_DRAWN {
             Msg::CutNotDrawn.tr(lang)
         } else {
-            note.as_str()
+            note_text(note, lang)
         };
         fill(Msg::NotExact.tr(lang), &[said])
     });
@@ -759,7 +835,7 @@ impl Window {
             arc_tolerance_mm: 0.005,
         };
         for f in &self.fields {
-            let bad = |why: String| Status::BadValue {
+            let bad = |why: BadWhy| Status::BadValue {
                 label: f.label,
                 why,
             };
@@ -769,14 +845,14 @@ impl Window {
                 .parse::<f64>()
                 .ok()
                 .filter(|n| n.is_finite())
-                .ok_or_else(|| bad(format!("'{}' is not a number", f.text.trim())))?;
+                .ok_or_else(|| bad(BadWhy::NotANumber(f.text.trim().to_string())))?;
             let (lo, hi) = match f.key {
                 "opacity" => (0.0, 1.0),
                 "margin" | "tolerance" => (0.0, 1.0e6),
                 _ => (0.0001, 1.0),
             };
             if !(lo..=hi).contains(&n) {
-                return Err(bad(format!("{n} must be from {lo} to {hi}")));
+                return Err(bad(BadWhy::OutOfRange { n, lo, hi }));
             }
             match f.key {
                 "opacity" => v.opacity = n,
@@ -1500,9 +1576,9 @@ impl Window {
                 out.push(Report::Inconclusive);
             }
         } else {
-            out.extend(findings.into_iter().map(|f| Report::Finding {
+            out.extend(findings.into_iter().map(|f| Report::Check {
                 layer: f.layer,
-                message: f.message,
+                what: f.what,
             }));
         }
         out.extend(self.all_warnings());
@@ -1844,7 +1920,28 @@ mod tests {
         assert!(w
             .report
             .iter()
-            .all(|r| matches!(r, Report::Finding { .. }) && r.is_problem()));
+            .all(|r| matches!(r, Report::Check { .. }) && r.is_problem()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_the_check_finds_and_the_bad_values_are_told_in_the_language() {
+        let dir = scratch("findings-es");
+        let mut w = Window::new(Lang::Es);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        assert!(w.add_layer(&file_in(&dir, "far.drl", FAR_DRILL)));
+        assert!(w.check());
+        let told: Vec<String> = w.report.iter().map(|r| r.text(Lang::Es)).collect();
+        assert!(
+            told.iter().all(|t| !t.contains("inside the copper")),
+            "{told:?}"
+        );
+        assert!(told.iter().any(|t| t.contains("del cobre")), "{told:?}");
+        w.set_field(0, "abc".into());
+        let Err(status) = w.values() else {
+            panic!("a value that is not a number was taken");
+        };
+        assert!(!status.text(Lang::Es).contains("is not a number"));
         let _ = fs::remove_dir_all(&dir);
     }
 

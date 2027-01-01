@@ -200,3 +200,12 @@ fn the_config_option_of_the_commands_reads_the_file_and_refuses_a_bad_one() {
     assert_eq!(run(&["gap", GTL, GTL, "--config", CFG]).0, Some(0));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_edges_of_one_cut_have_a_setting_of_their_own() {
+    use eh3d_gerberviewer::settings::Settings;
+    let s = Settings::parse("compose_max_edges = 2000\ncompose_max_cuts = 5\n").unwrap();
+    assert_eq!(s.compose().max_edges, 2000);
+    assert_eq!(Settings::default().compose().max_edges, 1_000_000);
+    assert!(Settings::parse("compose_max_edges = 10\n").is_err());
+}
