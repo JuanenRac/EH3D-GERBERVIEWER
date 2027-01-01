@@ -6,7 +6,7 @@
 //! A layer composed in the order of its file: clear polarity takes copper away, block apertures are drawn where they are flashed, and holes, polygon apertures and macro
 //! primitives that clear are made as they are.
 
-use eh3d_gerberviewer::compose::{gerber_scene, needs_composition, Compose};
+use eh3d_gerberviewer::compose::{gerber_scene, needs_composition, Compose, CUT_NOT_DRAWN};
 use eh3d_gerberviewer::draw::{fill_region, DEFAULT_FILL_MAX_WORK};
 use eh3d_gerberviewer::gap::Prim;
 use eh3d_gerberviewer::scene::{Scene, SceneOptions, Shape};
@@ -226,9 +226,11 @@ fn what_cannot_be_composed_within_the_limits_is_said() {
         max_cuts: 0,
         ..Compose::default()
     };
+    // what could not be taken away is not drawn as copper: the shape that could not be cut is left out
     let s = scene_with(&body, &no_cuts);
-    assert_eq!(s.notes, vec!["clear polarity is drawn as dark".to_string()]);
-    assert!(copper(&s, 5.0, 5.0));
+    assert_eq!(s.notes, vec![CUT_NOT_DRAWN.to_string()]);
+    assert!(s.shapes.is_empty(), "{:?}", s.shapes);
+    assert!(eh3d_gerberviewer::may_widen_gaps(CUT_NOT_DRAWN));
     let off = Compose {
         enabled: false,
         ..Compose::default()
@@ -242,6 +244,34 @@ fn what_cannot_be_composed_within_the_limits_is_said() {
         negative.notes
     );
     assert!(eh3d_gerberviewer::may_widen_gaps(&negative.notes[0]));
+}
+
+#[test]
+fn only_the_shape_that_could_not_be_cut_is_left_out() {
+    let body =
+        format!("%ADD10C,2.000*%\n{POUR}D10*\nX20000000Y0D03*\n%LPC*%\nX5000000Y5000000D03*\n");
+    let s = scene_with(
+        &body,
+        &Compose {
+            max_cuts: 0,
+            ..Compose::default()
+        },
+    );
+    assert!(!copper(&s, 5.0, 5.0) && !copper(&s, 1.0, 1.0));
+    assert!(copper(&s, 20.0, 0.0));
+}
+
+#[test]
+fn a_negative_image_that_cannot_be_inverted_is_not_drawn_as_positive() {
+    let s = scene_with(
+        "%IPNEG*%\n%ADD10C,2.000*%\nD10*\nX0Y0D03*\nX10000000Y0D03*\n",
+        &Compose {
+            max_cuts: 0,
+            ..Compose::default()
+        },
+    );
+    assert!(!copper(&s, 0.0, 0.0) && !copper(&s, 5.0, 0.0));
+    assert_eq!(s.notes, vec![CUT_NOT_DRAWN.to_string()]);
 }
 
 #[test]

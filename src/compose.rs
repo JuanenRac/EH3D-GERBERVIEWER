@@ -37,9 +37,10 @@ pub const DEFAULT_MAX_CUTS: usize = 100_000;
 /// points. An aperture of a macro of a real board asks for a few dozen.
 const FLASH_WORK_PER_ITEM: usize = 20;
 
-const CLEAR_NOT_REMOVED: &str = "clear polarity is drawn as dark";
+/// The note of a layer where something could not be taken away from a shape (the limit of cuts, or a cut that the
+/// booleans refused): that shape is left out, so nothing is drawn as copper where copper may have been removed.
+pub const CUT_NOT_DRAWN: &str = "a shape that could not be cut is not drawn";
 const MACRO_NOT_DRAWN: &str = "a macro aperture is not drawn";
-const HOLE_NOT_DRAWN: &str = "the hole of an aperture is not drawn";
 const BLOCK_NOT_DRAWN: &str = "a block aperture is not drawn";
 const NO_PEN: &str = "a track with no usable aperture is not drawn";
 const NO_ROUND_PEN: &str = "an arc with no round pen is not drawn";
@@ -375,7 +376,7 @@ struct Cutter {
 }
 
 impl Canvas {
-    /// Takes `eraser` away from every shape; false when a cut could not be made (the shape is left as it was).
+    /// Takes `eraser` away from every shape; false when a cut could not be made (that shape is left out).
     fn erase(&mut self, eraser: &Piece, cutter: &mut Cutter) -> bool {
         let hole = Region {
             rings: rings(eraser, cutter.tolerance),
@@ -389,7 +390,6 @@ impl Canvas {
             }
             if cutter.left == 0 {
                 complete = false;
-                self.pieces.push(piece);
                 continue;
             }
             cutter.left -= 1;
@@ -411,10 +411,7 @@ impl Canvas {
                         self.pieces.extend(split(done.region));
                     }
                 }
-                _ => {
-                    complete = false;
-                    self.pieces.push(piece);
-                }
+                _ => complete = false,
             }
         }
         complete
@@ -749,12 +746,7 @@ fn flash(
     }
     let mut own = Canvas { pieces: Vec::new() };
     if !build(&read.parts, t, cutter, &mut own) {
-        let text = if matches!(aperture, Aperture::Macro { .. }) {
-            MACRO_NOT_DRAWN
-        } else {
-            HOLE_NOT_DRAWN
-        };
-        note(scene, text);
+        note(scene, CUT_NOT_DRAWN);
     }
     own.pieces
 }
@@ -884,9 +876,9 @@ fn turned_over(image: &Image, mut group: Option<usize>) -> bool {
     over
 }
 
-/// The opposite of a layer, for a negative image (`IPNEG`): what the box of everything the layer draws holds and the layer does not. `None` when there is nothing to
-/// invert or a cut could not be made (the layer is then drawn as it is, and the note says so).
-fn inverted(layer: &Canvas, cutter: &mut Cutter) -> Option<Canvas> {
+/// The opposite of a layer, for a negative image (`IPNEG`): what the box of everything the layer draws holds and the layer does not, and whether every cut could be made
+/// (what could not be cut is left out). `None` when there is nothing to invert.
+fn inverted(layer: &Canvas, cutter: &mut Cutter) -> Option<(Canvas, bool)> {
     let [x0, y0, x1, y1] = layer.pieces.iter().map(bbox).fold(
         [
             f64::INFINITY,
@@ -914,12 +906,11 @@ fn inverted(layer: &Canvas, cutter: &mut Cutter) -> Option<Canvas> {
             h: y1 - y0,
         })],
     };
+    let mut complete = true;
     for piece in &layer.pieces {
-        if !opposite.erase(piece, cutter) {
-            return None;
-        }
+        complete &= opposite.erase(piece, cutter);
     }
-    Some(opposite)
+    Some((opposite, complete))
 }
 
 fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Scene {
@@ -978,13 +969,18 @@ fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Sce
             if !clear {
                 layer.pieces.push(piece);
             } else if !layer.erase(&piece, &mut cutter) {
-                note(&mut scene, CLEAR_NOT_REMOVED);
+                note(&mut scene, CUT_NOT_DRAWN);
             }
         }
     }
     if file.image.negative {
         match inverted(&layer, &mut cutter) {
-            Some(opposite) => layer = opposite,
+            Some((opposite, complete)) => {
+                layer = opposite;
+                if !complete {
+                    note(&mut scene, CUT_NOT_DRAWN);
+                }
+            }
             None => note(&mut scene, NEGATIVE_AS_POSITIVE),
         }
     }

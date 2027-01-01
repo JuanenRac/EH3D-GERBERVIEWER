@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **What could not be taken away is no longer drawn as copper:** when a clear shape, a hole of an aperture or the inversion of a negative image could not be made (the limit of cuts, or a shape the booleans refuse), the shape stayed whole. It is now left out and the layer says `a shape that could not be cut is not drawn`, in the eight languages in the window.
+
 ## [0.2.1] - Pending changes of the viewer
 
 ### Added
