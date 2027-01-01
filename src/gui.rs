@@ -12,7 +12,7 @@ use crate::function::Function;
 use crate::lang::{Lang, Msg};
 use crate::ruler::Unit;
 use crate::shot::{ShotRequest, ShotTheme, PATIENCE_FRAMES};
-use crate::window::{Picture, Report, Window, LAYER_EXTENSIONS};
+use crate::window::{Loader, Picture, Report, Request, Window, LAYER_EXTENSIONS};
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, Pos2, Rect, Stroke, Vec2,
 };
@@ -50,6 +50,10 @@ struct App {
     /// The picture mode, while the window is there only to be photographed.
     shot: Option<ShotState>,
     dialog: Option<Dialog>,
+    /// The files that wait to be read, away from the thread of the screen.
+    loader: Loader,
+    /// The request the window that opens files was closed for, to put it back when the file is not taken.
+    asked: Option<(Request, Dialog)>,
     fit_pending: bool,
     /// The layers as painted the last time, and the texture that holds them with the pixels it has for a point.
     picture: Picture,
@@ -63,20 +67,45 @@ impl App {
     fn new(lang: Lang, initial: Vec<PathBuf>, memory: Option<PathBuf>) -> App {
         let mut win = Window::new(lang);
         win.memory = memory;
-        let mut fit_pending = false;
-        for p in &initial {
-            if win.add_layer(p) {
-                fit_pending = true;
-            }
+        let mut loader = Loader::default();
+        for p in initial {
+            loader.ask(Request::Add(p));
         }
         App {
             win,
             shot: None,
             dialog: None,
-            fit_pending,
+            loader,
+            asked: None,
+            fit_pending: false,
             picture: Picture::default(),
             texture: None,
             diff_texture: None,
+        }
+    }
+
+    /// Takes into the window the files that have been read and starts the next one.
+    fn read_tick(&mut self, ctx: &egui::Context) {
+        let ended = self.loader.poll(&mut self.win);
+        if !ended.is_empty() {
+            ctx.request_repaint();
+        }
+        for (request, taken) in ended {
+            if taken && matches!(request, Request::Add(_)) {
+                self.fit_pending = true;
+            }
+            match self.asked.take() {
+                // the window that opens files comes back, so that another one can be tried
+                Some((asked, dialog)) if asked == request => {
+                    if !taken && self.dialog.is_none() {
+                        self.dialog = Some(dialog);
+                    }
+                }
+                other => self.asked = other,
+            }
+        }
+        if self.loader.busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
     }
 
@@ -334,6 +363,9 @@ impl App {
         let lang = self.win.lang;
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
+                if self.loader.busy() {
+                    ui.spinner();
+                }
                 let text = self.win.status.text(lang);
                 let colour = if self.win.status.is_problem() {
                     DANGER
@@ -610,14 +642,14 @@ impl App {
                         // the window stays open so that another name can be tried
                         self.dialog = Some(dialog);
                     }
-                } else if dialog.compare {
-                    if !self.win.compare_with(&path) {
-                        self.dialog = Some(dialog);
-                    }
-                } else if self.win.add_layer(&path) {
-                    self.fit_pending = true;
                 } else {
-                    self.dialog = Some(dialog);
+                    let request = if dialog.compare {
+                        Request::Compare(path)
+                    } else {
+                        Request::Add(path)
+                    };
+                    self.loader.ask(request.clone());
+                    self.asked = Some((request, dialog));
                 }
             }
         }
@@ -719,10 +751,8 @@ impl eframe::App for App {
                 .map(|f| f.path().to_path_buf())
                 .collect()
         });
-        for p in &dropped {
-            if self.win.add_layer(p) {
-                self.fit_pending = true;
-            }
+        for p in dropped {
+            self.loader.ask(Request::Add(p));
         }
         if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::O)) {
             self.open_dialog();
@@ -732,6 +762,7 @@ impl eframe::App for App {
         self.side_panel(ui);
         self.canvas(ui);
         self.dialog_window(&ctx);
+        self.read_tick(&ctx);
         self.shot_tick(&ctx);
     }
 }
@@ -954,7 +985,13 @@ pub fn run_shot(files: Vec<PathBuf>, lang: Lang, request: ShotRequest) -> Result
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
             apply_theme(&cc.egui_ctx, theme);
-            let mut app = App::new(lang, files, None);
+            // the picture is taken of the files already read, so here they are read at once
+            let mut app = App::new(lang, Vec::new(), None);
+            for p in &files {
+                if app.win.add_layer(p) {
+                    app.fit_pending = true;
+                }
+            }
             app.shot = Some(ShotState {
                 request,
                 frame: 0,

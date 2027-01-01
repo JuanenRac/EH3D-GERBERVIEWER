@@ -76,6 +76,7 @@ pub enum Msg {
     ProjectStale,
     NoProject,
     SettingsLoaded,
+    Reading,
     NotExact,
     ReportNotCompared,
     RegionsOutlined,
@@ -109,7 +110,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 96] = [
+    pub const ALL: [Msg; 97] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -176,6 +177,7 @@ impl Msg {
         Msg::ProjectStale,
         Msg::NoProject,
         Msg::SettingsLoaded,
+        Msg::Reading,
         Msg::NotExact,
         Msg::ReportNotCompared,
         Msg::RegionsOutlined,
@@ -450,6 +452,16 @@ impl Msg {
                 "ファイル名",
                 "文件名",
                 "Nome do ficheiro",
+            ],
+            Msg::Reading => [
+                "Reading {0}...",
+                "Leyendo {0}...",
+                "{0} wird gelesen...",
+                "Lecture de {0}...",
+                "Lettura di {0}...",
+                "{0} を読み込んでいます...",
+                "正在读取 {0}...",
+                "A ler {0}...",
             ],
             Msg::Ready => [
                 "Ready",

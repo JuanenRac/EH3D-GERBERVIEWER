@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **The window answers while a file is read (changes behaviour; not tried on a screen):** a layer, a project, a newer revision or a configuration file that composes the layers in another way was read on the thread of the window, which froze for as long as it took. The files are now read one after another on a thread of their own, with a sentence and a turning wheel in the status bar, in the eight languages. What is done meanwhile stays: a layer that is taken out does not come back. The picture mode (`--shot`) still reads before it draws. Tests in `src/window.rs`.
 - **The window tells what the check finds, what a layer does not draw exactly and a value that is not valid in the eight languages (fix):** these sentences were in English inside a translated frame. The command line stays in English.
 - **The help says that the unit of the settings is that of `ruler`:** `measure` always writes millimetres.
 

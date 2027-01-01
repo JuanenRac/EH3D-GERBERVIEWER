@@ -30,9 +30,11 @@ use eh3d_parser_gerber::{
     read_file_limited, Diagnostic, InputError, InputLimits, ReadError, Severity,
 };
 use std::cell::OnceCell;
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 /// The extensions of the files the window offers to open.
 pub const LAYER_EXTENSIONS: [&str; 20] = [
@@ -121,6 +123,10 @@ pub enum Status {
     SettingsLoaded {
         name: String,
     },
+    /// A file is being read, away from the window.
+    Reading {
+        name: String,
+    },
 }
 
 impl Status {
@@ -177,6 +183,7 @@ impl Status {
             Status::ProjectStale { name } => fill(Msg::ProjectStale.tr(lang), &[name.as_str()]),
             Status::NoProject => Msg::NoProject.tr(lang).to_string(),
             Status::SettingsLoaded { name } => fill(Msg::SettingsLoaded.tr(lang), &[name.as_str()]),
+            Status::Reading { name } => fill(Msg::Reading.tr(lang), &[name.as_str()]),
         }
     }
 
@@ -190,6 +197,7 @@ impl Status {
                 | Status::ProjectOpened { .. }
                 | Status::ProjectSaved { .. }
                 | Status::SettingsLoaded { .. }
+                | Status::Reading { .. }
         )
     }
 }
@@ -678,24 +686,266 @@ pub fn layer_from_bytes(
     })
 }
 
-/// Reads the file of an open layer again, keeping what the person chose for it; the layer stays as it was when that fails.
-fn read_again(
-    layer: &mut LayerView,
-    lang: Lang,
-    arc_tolerance_mm: f64,
-    compose: Compose,
-) -> Result<(), String> {
-    let mut new = match &layer.job {
-        Some(job) => job_layer(job, lang, arc_tolerance_mm, compose)?,
-        None => read_layer(&layer.path, lang, arc_tolerance_mm, compose)?,
-    };
+/// Puts in the place of a layer the same file read again, keeping what the person chose for it.
+fn take_reading(layer: &mut LayerView, mut new: LayerView) {
     new.chosen = layer.chosen;
     new.role = layer.role;
     new.key = layer.key.take();
     new.visible = layer.visible;
     new.opacity = layer.opacity;
     *layer = new;
-    Ok(())
+}
+
+/// Whether the filling of a drawing has to be made again under a limit of the settings.
+fn needs_filling(drawing: &Drawing, limit: usize) -> bool {
+    limit != DEFAULT_FILL_MAX_WORK || drawing.outlined > 0
+}
+
+/// Fills the regions of a layer within the limit of the settings.
+fn fill_within(layer: &mut LayerView, limit: usize) {
+    if needs_filling(&layer.drawing, limit) {
+        layer.drawing = Drawing::with_limit(&layer.scene.shapes, limit);
+    }
+}
+
+/// A file asked of the window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    /// A layer, a drill file, a project or a configuration file.
+    Add(PathBuf),
+    /// A newer revision of the selected layer.
+    Compare(PathBuf),
+}
+
+impl Request {
+    fn path(&self) -> &Path {
+        match self {
+            Request::Add(p) | Request::Compare(p) => p,
+        }
+    }
+}
+
+/// A reading of files with all it needs, so that it can be done away from the thread of the screen. It does not touch the window: [`Window::finish`] takes what it read.
+pub struct Job {
+    work: Work,
+    lang: Lang,
+    arc_tolerance_mm: f64,
+    compose: Compose,
+    fill_max_work: usize,
+}
+
+enum Work {
+    Layer(PathBuf),
+    Project(PathBuf),
+    Compare {
+        path: PathBuf,
+        old: u64,
+        shapes: Vec<Shape>,
+        before: Status,
+    },
+    Settings {
+        path: PathBuf,
+        /// The layers are composed in another way, so their files are read again.
+        again: bool,
+        layers: Vec<Source>,
+    },
+}
+
+/// What a reading after new settings needs of an open layer.
+struct Source {
+    id: u64,
+    path: PathBuf,
+    job: Option<JobFile>,
+    /// The shapes, when the filling of the open drawing has to be made again.
+    refill: Option<Vec<Shape>>,
+}
+
+/// What a [`Job`] read.
+pub struct Done(Outcome);
+
+enum Outcome {
+    Layer {
+        path: PathBuf,
+        read: Result<Box<LayerView>, String>,
+    },
+    Project {
+        path: PathBuf,
+        /// The layers, and whether the result kept in the project is out of date.
+        read: Result<(Vec<LayerView>, bool), String>,
+    },
+    Compare {
+        old: u64,
+        before: Status,
+        read: Result<(Box<LayerView>, Difference), String>,
+    },
+    Settings {
+        path: PathBuf,
+        again: bool,
+        layers: Vec<Refreshed>,
+    },
+}
+
+struct Refreshed {
+    id: u64,
+    read: Option<Result<Box<LayerView>, String>>,
+    drawing: Option<Drawing>,
+}
+
+/// What a request needs after the window looked at it.
+pub enum Step {
+    /// Nothing is left to read; whether the request was taken.
+    Finished(bool),
+    Read(Box<Job>),
+}
+
+impl Job {
+    /// Reads the files. This is the slow part.
+    pub fn run(self) -> Done {
+        let (lang, arc, compose) = (self.lang, self.arc_tolerance_mm, self.compose);
+        let limit = self.fill_max_work;
+        let filled = |mut layer: LayerView| {
+            fill_within(&mut layer, limit);
+            layer
+        };
+        Done(match self.work {
+            Work::Layer(path) => {
+                let read = read_layer(&path, lang, arc, compose).map(|l| Box::new(filled(l)));
+                Outcome::Layer { path, read }
+            }
+            Work::Project(path) => {
+                let kinds = [
+                    "copper",
+                    "solder_mask",
+                    "silkscreen",
+                    "paste",
+                    "outline",
+                    "drill",
+                ];
+                let read = eh3dfile::read_job(&path, &kinds).and_then(|job| {
+                    let layers = job
+                        .iter()
+                        .map(|f| job_layer(f, lang, arc, compose).map(filled))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let state = eh3dfile::state(&eh3dfile::KIT, &path)?;
+                    Ok((layers, state.out_of_date))
+                });
+                Outcome::Project { path, read }
+            }
+            Work::Compare {
+                path,
+                old,
+                shapes,
+                before,
+            } => {
+                let read = read_layer(&path, lang, arc, compose).and_then(|new| {
+                    let difference = compare(&shapes, &new.scene.shapes, DEFAULT_RESOLUTION_MM)?;
+                    Ok((Box::new(new), difference))
+                });
+                Outcome::Compare { old, before, read }
+            }
+            Work::Settings {
+                path,
+                again,
+                layers,
+            } => {
+                let layers = layers
+                    .into_iter()
+                    .map(|source| {
+                        let read = again.then(|| {
+                            match &source.job {
+                                Some(job) => job_layer(job, lang, arc, compose),
+                                None => read_layer(&source.path, lang, arc, compose),
+                            }
+                            .map(|l| Box::new(filled(l)))
+                        });
+                        // a layer that stays as it was read still has its filling made under the new limit
+                        let drawing = source
+                            .refill
+                            .filter(|_| !matches!(read, Some(Ok(_))))
+                            .map(|shapes| Drawing::with_limit(&shapes, limit));
+                        Refreshed {
+                            id: source.id,
+                            read,
+                            drawing,
+                        }
+                    })
+                    .collect();
+                Outcome::Settings {
+                    path,
+                    again,
+                    layers,
+                }
+            }
+        })
+    }
+}
+
+/// Reads the files asked of a window one after another, each one on a thread of its own, so that the window answers while a big file is read.
+#[derive(Default)]
+pub struct Loader {
+    waiting: VecDeque<Request>,
+    running: Option<(Request, Receiver<Done>)>,
+}
+
+impl Loader {
+    /// Puts a file in the line.
+    pub fn ask(&mut self, request: Request) {
+        self.waiting.push_back(request);
+    }
+
+    /// Whether something is still to be read or taken.
+    pub fn busy(&self) -> bool {
+        self.running.is_some() || !self.waiting.is_empty()
+    }
+
+    /// Gives the window what has been read and starts the next reading, without waiting. The answer is each request that ended, with whether it was taken.
+    pub fn poll(&mut self, window: &mut Window) -> Vec<(Request, bool)> {
+        let mut ended = Vec::new();
+        if let Some((request, receiver)) = self.running.take() {
+            match receiver.try_recv() {
+                Ok(done) => ended.push((request, window.finish(done))),
+                Err(TryRecvError::Empty) => {
+                    self.running = Some((request, receiver));
+                    return ended;
+                }
+                // the reading stopped without an answer
+                Err(TryRecvError::Disconnected) => {
+                    window.status = Status::Failed(file_name(request.path()));
+                    ended.push((request, false));
+                }
+            }
+        }
+        while self.running.is_none() {
+            let Some(request) = self.waiting.pop_front() else {
+                break;
+            };
+            match window.start(request.clone()) {
+                Step::Finished(taken) => ended.push((request, taken)),
+                Step::Read(job) => {
+                    let name = file_name(request.path());
+                    let (sender, receiver) = channel();
+                    let spawned =
+                        std::thread::Builder::new()
+                            .name("read".into())
+                            .spawn(move || {
+                                // the window may be gone by now
+                                let _ = sender.send(job.run());
+                            });
+                    match spawned {
+                        Ok(_) => {
+                            window.status = Status::Reading { name };
+                            self.running = Some((request, receiver));
+                        }
+                        Err(e) => {
+                            window.status = Status::Failed(format!("{name}: {e}"));
+                            ended.push((request, false));
+                        }
+                    }
+                }
+            }
+        }
+        ended
+    }
 }
 
 /// The name a layer of a job is coloured by: its own when its extension says what it is, or one that says what the job says it is.
@@ -897,28 +1147,94 @@ impl Window {
     }
 
     /// Adds a layer or a drill file. The layers that are open stay as they are when it cannot be read. A project of the suite (`.eh3d`) opens the layers of its job, and a configuration file
-    /// (`.cfg`) gives the settings.
+    /// (`.cfg`) gives the settings. The file is read before this returns: the screen asks through a [`Loader`] instead.
     pub fn add_layer(&mut self, path: &Path) -> bool {
-        if eh3dfile::is_project(path) {
-            return self.open_project(path);
+        self.perform(Request::Add(path.to_path_buf()))
+    }
+
+    fn perform(&mut self, request: Request) -> bool {
+        let step = self.start(request);
+        self.complete(step)
+    }
+
+    fn complete(&mut self, step: Step) -> bool {
+        match step {
+            Step::Finished(taken) => taken,
+            Step::Read(job) => self.finish(job.run()),
         }
-        if path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("cfg"))
-        {
-            return self.load_settings(path);
+    }
+
+    /// Looks at a request without reading the files it names: either it is over, or there is a [`Job`] whose result goes to [`Window::finish`].
+    pub fn start(&mut self, request: Request) -> Step {
+        match request {
+            Request::Add(path) if eh3dfile::is_project(&path) => {
+                self.start_reading(Work::Project(path))
+            }
+            Request::Add(path)
+                if path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("cfg")) =>
+            {
+                self.start_settings(&path)
+            }
+            Request::Add(path) => self.start_reading(Work::Layer(path)),
+            Request::Compare(path) => {
+                let Some(old) = self.selected.and_then(|s| self.layers.get(s)) else {
+                    self.status = Status::NoLayer;
+                    return Step::Finished(false);
+                };
+                let work = Work::Compare {
+                    path,
+                    old: old.id,
+                    shapes: old.scene.shapes.clone(),
+                    before: self.status.clone(),
+                };
+                self.start_reading(work)
+            }
         }
-        let arc = match self.values() {
-            Ok(v) => v.arc_tolerance_mm,
+    }
+
+    /// A job for a piece of work, unless a parameter it depends on is not valid.
+    fn start_reading(&mut self, work: Work) -> Step {
+        match self.values() {
+            Ok(v) => Step::Read(Box::new(self.job(work, v.arc_tolerance_mm))),
             Err(st) => {
                 self.status = st;
-                return false;
+                Step::Finished(false)
             }
-        };
-        match read_layer(path, self.lang, arc, self.settings.compose()) {
-            Ok(mut layer) => {
+        }
+    }
+
+    fn job(&self, work: Work, arc_tolerance_mm: f64) -> Job {
+        Job {
+            work,
+            lang: self.lang,
+            arc_tolerance_mm,
+            compose: self.settings.compose(),
+            fill_max_work: self.settings.window_fill_max_work,
+        }
+    }
+
+    /// Takes what a job read into the window. Says whether it was taken.
+    pub fn finish(&mut self, done: Done) -> bool {
+        match done.0 {
+            Outcome::Layer { path, read } => self.finish_layer(&path, read),
+            Outcome::Project { path, read } => self.finish_project(&path, read),
+            Outcome::Compare { old, before, read } => self.finish_compare(old, before, read),
+            Outcome::Settings {
+                path,
+                again,
+                layers,
+            } => self.finish_settings(&path, again, layers),
+        }
+    }
+
+    fn finish_layer(&mut self, path: &Path, read: Result<Box<LayerView>, String>) -> bool {
+        match read {
+            Ok(layer) => {
+                let mut layer = *layer;
                 let told = self.recall(&mut layer, remember::key_of(path, None));
-                self.apply_settings(&mut layer);
+                self.apply_colour(&mut layer);
                 let b = layer.scene.bounds();
                 self.status = Status::Opened {
                     name: layer.name.clone(),
@@ -966,27 +1282,28 @@ impl Window {
 
     /// Compares the selected layer (the old revision) with a file (the new one). The layers that are open do not change.
     pub fn compare_with(&mut self, path: &Path) -> bool {
-        let arc = match self.values() {
-            Ok(v) => v.arc_tolerance_mm,
-            Err(st) => {
-                self.status = st;
-                return false;
-            }
-        };
-        let Some(old) = self.selected.and_then(|s| self.layers.get(s)) else {
-            self.status = Status::NoLayer;
-            return false;
-        };
-        let compared = read_layer(path, self.lang, arc, self.settings.compose()).and_then(|new| {
-            let difference = compare(&old.scene.shapes, &new.scene.shapes, DEFAULT_RESOLUTION_MM)?;
-            Ok((new, difference))
-        });
-        let (new, difference) = match compared {
+        self.perform(Request::Compare(path.to_path_buf()))
+    }
+
+    fn finish_compare(
+        &mut self,
+        old: u64,
+        before: Status,
+        read: Result<(Box<LayerView>, Difference), String>,
+    ) -> bool {
+        if matches!(self.status, Status::Reading { .. }) {
+            self.status = before;
+        }
+        let (new, difference) = match read {
             Ok(pair) => pair,
             Err(why) => {
                 self.status = Status::Failed(why);
                 return false;
             }
+        };
+        // the layer may have been taken out while the file was read
+        let Some(old) = self.layers.iter().find(|l| l.id == old) else {
+            return false;
         };
         let resolution_mm = difference.resolution_mm;
         let first = if difference.is_same() {
@@ -1019,6 +1336,11 @@ impl Window {
     /// Gives a layer what the settings say: the colour of its attribute `.FileFunction` (or, with `colour_by_attribute` off or no attribute, the colour of its name) and the filling
     /// of its regions within `window_fill_max_work`.
     fn apply_settings(&self, layer: &mut LayerView) {
+        self.apply_colour(layer);
+        fill_within(layer, self.settings.window_fill_max_work);
+    }
+
+    fn apply_colour(&self, layer: &mut LayerView) {
         let by_name = match &layer.job {
             Some(job) => colour_name(&layer.name, &job.kind),
             None => layer.name.as_str(),
@@ -1030,11 +1352,6 @@ impl Window {
                 .filter(|_| self.settings.colour_by_attribute)
                 .unwrap_or_else(|| parse_hex(default_color(by_name))),
         };
-        if self.settings.window_fill_max_work != DEFAULT_FILL_MAX_WORK || layer.drawing.outlined > 0
-        {
-            layer.drawing =
-                Drawing::with_limit(&layer.scene.shapes, self.settings.window_fill_max_work);
-        }
     }
 
     /// Takes a layer out.
@@ -1057,87 +1374,112 @@ impl Window {
 
     /// Reads the settings of a configuration file; the opacity of the parameters takes the one of the file.
     pub fn load_settings(&mut self, path: &Path) -> bool {
-        match Settings::load(path) {
-            Ok(settings) => {
-                if let Some(field) = self.fields.iter_mut().find(|f| f.key == "opacity") {
-                    field.text = settings.default_opacity.to_string();
-                }
-                let composed_before = self.settings.compose();
-                self.settings = settings;
-                self.set_unit(self.settings.unit);
-                let again = self.settings.compose() != composed_before;
-                let arc = self.values().map_or(0.005, |v| v.arc_tolerance_mm);
-                let mut told = Vec::new();
-                let mut layers = std::mem::take(&mut self.layers);
-                for layer in &mut layers {
-                    // the shapes of a layer depend on how it is composed: it is read again, or said when it cannot be
-                    if again {
-                        if let Err(why) = read_again(layer, self.lang, arc, self.settings.compose())
-                        {
-                            told.push(Report::Finding {
-                                layer: layer.name.clone(),
-                                message: why,
-                            });
-                        }
-                    }
-                    self.apply_settings(layer);
-                }
-                self.layers = layers;
-                if again {
-                    told.extend(self.all_warnings());
-                    self.report = told;
-                    self.highlight.clear();
-                    self.comparison = None;
-                    self.clear_ruler();
-                }
-                self.status = Status::SettingsLoaded {
-                    name: file_name(path),
-                };
-                true
-            }
+        let step = self.start_settings(path);
+        self.complete(step)
+    }
+
+    /// Takes the settings of a file at once (it is small); what has to be done again on the open layers because of them is the job.
+    fn start_settings(&mut self, path: &Path) -> Step {
+        let settings = match Settings::load(path) {
+            Ok(settings) => settings,
             Err(why) => {
                 self.status = Status::Failed(why);
-                false
+                return Step::Finished(false);
+            }
+        };
+        if let Some(field) = self.fields.iter_mut().find(|f| f.key == "opacity") {
+            field.text = settings.default_opacity.to_string();
+        }
+        let composed_before = self.settings.compose();
+        self.settings = settings;
+        self.set_unit(self.settings.unit);
+        let again = self.settings.compose() != composed_before;
+        let limit = self.settings.window_fill_max_work;
+        let layers: Vec<Source> = self
+            .layers
+            .iter()
+            .map(|l| Source {
+                id: l.id,
+                path: l.path.clone(),
+                job: l.job.clone(),
+                refill: needs_filling(&l.drawing, limit).then(|| l.scene.shapes.clone()),
+            })
+            .collect();
+        let slow = !layers.is_empty() && (again || layers.iter().any(|s| s.refill.is_some()));
+        let arc = self.values().map_or(0.005, |v| v.arc_tolerance_mm);
+        let job = self.job(
+            Work::Settings {
+                path: path.to_path_buf(),
+                again,
+                layers,
+            },
+            arc,
+        );
+        if slow {
+            Step::Read(Box::new(job))
+        } else {
+            Step::Finished(self.finish(job.run()))
+        }
+    }
+
+    fn finish_settings(&mut self, path: &Path, again: bool, refreshed: Vec<Refreshed>) -> bool {
+        let mut told = Vec::new();
+        let mut layers = std::mem::take(&mut self.layers);
+        for done in refreshed {
+            // a layer taken out while its file was read does not come back
+            let Some(layer) = layers.iter_mut().find(|l| l.id == done.id) else {
+                continue;
+            };
+            // the shapes of a layer depend on how it is composed: it is read again, or said when it cannot be
+            match done.read {
+                Some(Ok(new)) => take_reading(layer, *new),
+                Some(Err(why)) => told.push(Report::Finding {
+                    layer: layer.name.clone(),
+                    message: why,
+                }),
+                None => {}
+            }
+            if let Some(drawing) = done.drawing {
+                layer.drawing = drawing;
             }
         }
+        for layer in &mut layers {
+            self.apply_colour(layer);
+        }
+        self.layers = layers;
+        if again {
+            told.extend(self.all_warnings());
+            self.report = told;
+            self.highlight.clear();
+            self.comparison = None;
+            self.clear_ruler();
+        }
+        self.status = Status::SettingsLoaded {
+            name: file_name(path),
+        };
+        true
     }
 
     /// Opens the layers of the job of a project (the branch `manufacturing/`) in place of the ones that are open, and says when the result kept in the project is out of date. Nothing
     /// changes when a layer cannot be drawn.
     pub fn open_project(&mut self, path: &Path) -> bool {
-        let arc = match self.values() {
-            Ok(v) => v.arc_tolerance_mm,
-            Err(st) => {
-                self.status = st;
-                return false;
-            }
-        };
-        let lang = self.lang;
-        let kinds = [
-            "copper",
-            "solder_mask",
-            "silkscreen",
-            "paste",
-            "outline",
-            "drill",
-        ];
-        let read = eh3dfile::read_job(path, &kinds).and_then(|job| {
-            let mut layers = job
-                .iter()
-                .map(|f| job_layer(f, lang, arc, self.settings.compose()))
-                .collect::<Result<Vec<_>, _>>()?;
-            for layer in &mut layers {
-                self.apply_settings(layer);
-            }
-            Ok((layers, eh3dfile::state(&eh3dfile::KIT, path)?))
-        });
+        let step = self.start_reading(Work::Project(path.to_path_buf()));
+        self.complete(step)
+    }
+
+    fn finish_project(
+        &mut self,
+        path: &Path,
+        read: Result<(Vec<LayerView>, bool), String>,
+    ) -> bool {
         let name = file_name(path);
         match read {
             Ok((layers, _)) if layers.is_empty() => {
-                self.status = Status::Failed(fill(Msg::NothingToDraw.tr(lang), &[name.as_str()]));
+                self.status =
+                    Status::Failed(fill(Msg::NothingToDraw.tr(self.lang), &[name.as_str()]));
                 false
             }
-            Ok((mut layers, state)) => {
+            Ok((mut layers, out_of_date)) => {
                 let mut told: Vec<Report> = Vec::new();
                 for layer in &mut layers {
                     let inside = layer.job.as_ref().map(|j| j.rel.clone());
@@ -1148,7 +1490,7 @@ impl Window {
                             told.push(notice);
                         }
                     }
-                    self.apply_settings(layer);
+                    self.apply_colour(layer);
                 }
                 let count = layers.len();
                 self.layers = layers;
@@ -1159,7 +1501,7 @@ impl Window {
                 self.report = told;
                 self.highlight.clear();
                 self.clear_ruler();
-                self.status = if state.out_of_date {
+                self.status = if out_of_date {
                     Status::ProjectStale { name }
                 } else {
                     Status::ProjectOpened {
@@ -2032,5 +2374,89 @@ mod tests {
         assert_eq!(Status::Ready.text(Lang::Fr), "Prêt");
         assert!(!st.is_problem());
         assert!(Status::NotSvg.is_problem());
+    }
+
+    /// Polls until the loader has nothing left; the answers of all the requests.
+    fn read_all(loader: &mut Loader, w: &mut Window) -> Vec<(Request, bool)> {
+        let mut ended = Vec::new();
+        for _ in 0..6000 {
+            ended.extend(loader.poll(w));
+            if !loader.busy() {
+                return ended;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the reading did not end");
+    }
+
+    #[test]
+    fn a_file_asked_is_read_away_from_the_window_and_in_the_order_asked() {
+        let dir = scratch("loader");
+        let top = file_in(&dir, "top.gtl", COPPER);
+        let bottom = file_in(&dir, "bottom.gbl", COPPER);
+        let missing = dir.join("missing.gtl");
+        let mut w = Window::new(Lang::En);
+        let mut loader = Loader::default();
+        loader.ask(Request::Add(top.clone()));
+        loader.ask(Request::Add(missing.clone()));
+        loader.ask(Request::Add(bottom.clone()));
+        // the first call only starts the reading: the window is free while it goes on
+        assert!(loader.poll(&mut w).is_empty());
+        assert!(loader.busy());
+        assert!(w.layers.is_empty());
+        assert_eq!(
+            w.status,
+            Status::Reading {
+                name: "top.gtl".into()
+            }
+        );
+        assert_eq!(
+            read_all(&mut loader, &mut w),
+            [
+                (Request::Add(top), true),
+                (Request::Add(missing), false),
+                (Request::Add(bottom), true)
+            ]
+        );
+        let names: Vec<&str> = w.layers.iter().map(|l| l.name.as_str()).collect();
+        assert_eq!(names, ["top.gtl", "bottom.gbl"]);
+        assert!(matches!(w.status, Status::Opened { .. }));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_is_done_while_the_layers_are_read_again_stays() {
+        let dir = scratch("loader-again");
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        assert!(w.add_layer(&file_in(&dir, "bottom.gbl", COPPER)));
+        let cfg = file_in(&dir, "a.cfg", "compose_layers = no\n");
+        let Step::Read(job) = w.start(Request::Add(cfg)) else {
+            panic!("the layers are to be read again");
+        };
+        // meanwhile one layer is taken out and the other is hidden
+        w.remove_layer(0);
+        w.layers[0].visible = false;
+        assert!(w.finish(job.run()));
+        assert_eq!(w.layers.len(), 1);
+        assert_eq!(w.layers[0].name, "bottom.gbl");
+        assert!(!w.layers[0].visible);
+        assert!(matches!(w.status, Status::SettingsLoaded { .. }));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_comparison_with_a_layer_that_was_taken_out_meanwhile_is_dropped() {
+        let dir = scratch("loader-compare");
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        let newer = file_in(&dir, "newer.gtl", SHIFTED);
+        let Step::Read(job) = w.start(Request::Compare(newer)) else {
+            panic!("the newer file is to be read");
+        };
+        w.remove_layer(0);
+        assert!(!w.finish(job.run()));
+        assert!(w.comparison.is_none() && w.report.is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
