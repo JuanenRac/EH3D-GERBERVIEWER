@@ -329,6 +329,7 @@ fn exact_accepts_a_composed_layer_and_the_gap_sees_the_cut() {
         "{out}"
     );
     let svg = format!("{}/compose-ring.svg", env!("CARGO_TARGET_TMPDIR"));
+    let _ = std::fs::remove_file(&svg);
     let (code, _, err) = run(&["render", &svg, &ring, "--exact"]);
     assert_eq!(code, Some(0), "{err}");
 }
@@ -428,4 +429,41 @@ fn a_macro_is_worked_out_once_for_all_its_flashes() {
         "{:?}",
         start.elapsed()
     );
+}
+
+#[test]
+fn a_plane_with_thousands_of_clear_flashes_is_cut() {
+    let mut body = String::from("%ADD10C,0.600*%\n");
+    body.push_str(
+        "G36*\nX0Y0D02*\nX100000000Y0D01*\nX100000000Y100000000D01*\nX0Y100000000D01*\nX0Y0D01*\nG37*\n%LPC*%\nD10*\n",
+    );
+    for i in 0..50 {
+        for j in 0..50 {
+            body.push_str(&format!(
+                "X{}Y{}D03*\n",
+                (2 * i + 1) * 1_000_000,
+                (2 * j + 1) * 1_000_000
+            ));
+        }
+    }
+    let s = scene(&body);
+    assert!(!copper(&s, 1.0, 1.0) && !copper(&s, 99.0, 99.0) && !copper(&s, 51.0, 37.0));
+    assert!(copper(&s, 2.0, 2.0) && copper(&s, 98.0, 50.0));
+    let expected = 10_000.0 - 2_500.0 * std::f64::consts::PI * 0.09;
+    assert!(
+        (region_area(&s) - expected).abs() < 10.0,
+        "{}",
+        region_area(&s)
+    );
+}
+
+#[test]
+fn clear_shapes_that_overlap_each_other_are_all_taken_away() {
+    let s = scene(&format!(
+        "%ADD10C,2.000*%\n{POUR}%LPC*%\nD10*\nX4000000Y5000000D03*\nX5000000Y5000000D03*\nX6000000Y5000000D03*\n"
+    ));
+    for x in [3.5, 4.5, 5.0, 5.5, 6.5] {
+        assert!(!copper(&s, x, 5.0), "{x}");
+    }
+    assert!(copper(&s, 2.0, 5.0) && copper(&s, 8.0, 5.0));
 }

@@ -329,3 +329,27 @@ fn the_scope_says_what_the_program_never_decides() {
     assert!(text.contains("emergency stop"));
     assert!(text.contains("limits"));
 }
+
+#[test]
+fn a_pull_request_of_documents_alone_runs_the_tests_that_read_them() {
+    let workflow = lf(&read(".github/workflows/rust.yml"));
+    let on_pull_request = workflow
+        .split("\n  pull_request:\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n  workflow_dispatch:").next())
+        .expect("the pull_request trigger");
+    assert!(!on_pull_request.contains(".md"), "{on_pull_request}");
+    assert!(!on_pull_request.contains("docs/"), "{on_pull_request}");
+}
+
+#[test]
+fn the_build_scripts_build_the_window_and_say_when_they_fail() {
+    for script in ["build.bat", "build.sh"] {
+        let text = lf(&read(script));
+        assert!(
+            text.contains("cargo build --release --features gui"),
+            "{script}"
+        );
+    }
+    assert!(lf(&read("build.bat")).contains("\nexit /b %RC%\n"));
+}

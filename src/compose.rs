@@ -37,6 +37,14 @@ pub const DEFAULT_MAX_CUTS: usize = 100_000;
 /// points. An aperture of a macro of a real board asks for a few dozen.
 const FLASH_WORK_PER_ITEM: usize = 20;
 
+/// The edges one cut may have for each cut of `max_cuts`: with the usual setting a plane can take clearances of a million edges at once.
+const EDGES_PER_CUT: usize = 10;
+/// The least edges one cut may have, however small `max_cuts` is.
+const MIN_CUT_EDGES: usize = 100_000;
+/// The most clear shapes taken away in one operation, and the most groups of them that are still open to one more.
+const GROUP_SHAPES: usize = 4_000;
+const OPEN_GROUPS: usize = 8;
+
 /// The note of a layer where something could not be taken away from a shape (the limit of cuts, or a cut that the
 /// booleans refused): that shape is left out, so nothing is drawn as copper where copper may have been removed.
 pub const CUT_NOT_DRAWN: &str = "a shape that could not be cut is not drawn";
@@ -303,8 +311,9 @@ fn apart(a: &Piece, b: &Piece) -> bool {
     }
 }
 
-/// The result of a boolean difference as one piece for each outline, with the holes inside it.
-fn split(region: Region) -> Vec<Piece> {
+/// The result of a boolean difference as one piece for each outline, with the holes inside it; `None` when a hole has no outline that
+/// holds it, so that it would be lost and copper drawn where there is none.
+fn split(region: Region) -> Option<Vec<Piece>> {
     let (outers, holes): (Vec<_>, Vec<_>) =
         region.rings.into_iter().partition(|r| signed_area(r) > 0.0);
     let mut pieces: Vec<Vec<Vec<Pt>>> = outers.into_iter().map(|r| vec![r]).collect();
@@ -321,17 +330,17 @@ fn split(region: Region) -> Vec<Piece> {
                     .unwrap_or(std::cmp::Ordering::Equal)
             })
             .map(|(i, _)| i);
-        if let Some(i) = owner {
-            pieces[i].push(hole);
-        }
+        pieces[owner?].push(hole);
     }
-    pieces.into_iter().map(Piece::Cut).collect()
+    Some(pieces.into_iter().map(Piece::Cut).collect())
 }
 
 /// One outline for a piece with holes: from the rightmost corner of each hole a slit of no width goes right to the first edge of the outline.
-fn keyhole(mut rings: Vec<Vec<Pt>>) -> Vec<Pt> {
+///
+/// `None` when a hole has no edge to its right to be joined to, so that it would be lost.
+fn keyhole(mut rings: Vec<Vec<Pt>>) -> Option<Vec<Pt>> {
     if rings.is_empty() {
-        return Vec::new();
+        return None;
     }
     let mut outline = rings.remove(0);
     let rightmost = |r: &[Pt]| {
@@ -356,14 +365,14 @@ fn keyhole(mut rings: Vec<Vec<Pt>>) -> Vec<Pt> {
                 best = Some((i, x));
             }
         }
-        let Some((edge, x)) = best else { continue };
+        let (edge, x) = best?;
         let landing = (x, m.1);
         let mut slit = vec![landing];
         slit.extend(hole.iter().cycle().skip(start).take(hole.len() + 1));
         slit.push(landing);
         outline.splice(edge + 1..edge + 1, slit);
     }
-    outline
+    Some(outline)
 }
 
 struct Canvas {
@@ -373,42 +382,86 @@ struct Canvas {
 struct Cutter {
     tolerance: f64,
     left: usize,
+    max_edges: usize,
+}
+
+/// The shapes of `erasers` in groups whose boxes do not meet each other: each group is one valid region (the rings of a region may not
+/// cross), so it is taken away in one operation. What is taken away does not depend on the order of the clear shapes.
+fn disjoint_groups(erasers: &[Piece]) -> Vec<Vec<(&Piece, [f64; 4])>> {
+    let mut groups: Vec<Vec<(&Piece, [f64; 4])>> = Vec::new();
+    for eraser in erasers {
+        let b = bbox(eraser);
+        let free = |m: &[f64; 4]| b[2] < m[0] || m[2] < b[0] || b[3] < m[1] || m[3] < b[1];
+        let start = groups.len().saturating_sub(OPEN_GROUPS);
+        let found = groups[start..]
+            .iter()
+            .position(|g| g.len() < GROUP_SHAPES && g.iter().all(|(_, m)| free(m)));
+        match found {
+            Some(i) => groups[start + i].push((eraser, b)),
+            None => groups.push(vec![(eraser, b)]),
+        }
+    }
+    groups
 }
 
 impl Canvas {
     /// Takes `eraser` away from every shape; false when a cut could not be made (that shape is left out).
     fn erase(&mut self, eraser: &Piece, cutter: &mut Cutter) -> bool {
-        let hole = Region {
-            rings: rings(eraser, cutter.tolerance),
-        };
+        self.erase_all(std::slice::from_ref(eraser), cutter)
+    }
+
+    /// Takes all the shapes of `erasers` away from every shape; false when a cut could not be made (that shape is left out).
+    fn erase_all(&mut self, erasers: &[Piece], cutter: &mut Cutter) -> bool {
+        let mut complete = true;
+        for group in disjoint_groups(erasers) {
+            complete &= self.erase_group(&group, cutter);
+        }
+        complete
+    }
+
+    fn erase_group(&mut self, group: &[(&Piece, [f64; 4])], cutter: &mut Cutter) -> bool {
         let mut complete = true;
         let old = std::mem::take(&mut self.pieces);
         for piece in old {
-            if apart(&piece, eraser) {
+            let near: Vec<&Piece> = group
+                .iter()
+                .map(|(eraser, _)| *eraser)
+                .filter(|eraser| !apart(&piece, eraser))
+                .collect();
+            if near.is_empty() {
                 self.pieces.push(piece);
                 continue;
             }
-            if cutter.left == 0 {
+            // each clear shape that meets this one counts as a cut, whether they are taken together or not
+            if cutter.left < near.len() {
                 complete = false;
                 continue;
             }
-            cutter.left -= 1;
+            cutter.left -= near.len();
+            let hole = Region {
+                rings: near
+                    .iter()
+                    .flat_map(|eraser| rings(eraser, cutter.tolerance))
+                    .collect(),
+            };
             let before = Region {
                 rings: rings(&piece, cutter.tolerance),
             };
-            match combine(
-                Boolean::Difference,
-                &before,
-                &hole,
-                &BooleanOptions::default(),
-            ) {
+            let options = BooleanOptions {
+                max_edges: cutter.max_edges,
+                ..BooleanOptions::default()
+            };
+            match combine(Boolean::Difference, &before, &hole, &options) {
                 Ok(done) if done.dropped_edges == 0 => {
                     let size = |r: &[Vec<Pt>]| r.iter().map(|ring| signed_area(ring)).sum::<f64>();
                     // a shape that only touches the eraser stays as it is
                     if (size(&before.rings) - size(&done.region.rings)).abs() <= 1e-9 {
                         self.pieces.push(piece);
                     } else {
-                        self.pieces.extend(split(done.region));
+                        match split(done.region) {
+                            Some(left) => self.pieces.extend(left),
+                            None => complete = false,
+                        }
                     }
                 }
                 _ => complete = false,
@@ -906,10 +959,7 @@ fn inverted(layer: &Canvas, cutter: &mut Cutter) -> Option<(Canvas, bool)> {
             h: y1 - y0,
         })],
     };
-    let mut complete = true;
-    for piece in &layer.pieces {
-        complete &= opposite.erase(piece, cutter);
-    }
+    let complete = opposite.erase_all(&layer.pieces, cutter);
     Some((opposite, complete))
 }
 
@@ -957,21 +1007,36 @@ fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Sce
     let mut cutter = Cutter {
         tolerance: options.arc_tolerance_mm,
         left: compose.max_cuts,
+        max_edges: compose
+            .max_cuts
+            .saturating_mul(EDGES_PER_CUT)
+            .max(MIN_CUT_EDGES),
     };
     let mut layer = Canvas { pieces: Vec::new() };
+    // the clear shapes since the last dark one, taken away together
+    let mut clears: Vec<Piece> = Vec::new();
     let mut flashes = Flashes {
         read: HashMap::new(),
         left: compose.max_items.saturating_mul(FLASH_WORK_PER_ITEM),
     };
     for item in &image.items {
         let clear = (item.polarity == Polarity::Clear) != turned_over(&image, item.group);
-        for piece in pieces_of(file, &item.shape, k, &mut cutter, &mut scene, &mut flashes) {
-            if !clear {
-                layer.pieces.push(piece);
-            } else if !layer.erase(&piece, &mut cutter) {
-                note(&mut scene, CUT_NOT_DRAWN);
-            }
+        let pieces = pieces_of(file, &item.shape, k, &mut cutter, &mut scene, &mut flashes);
+        if clear {
+            clears.extend(pieces);
+            continue;
         }
+        if pieces.is_empty() {
+            continue;
+        }
+        if !layer.erase_all(&clears, &mut cutter) {
+            note(&mut scene, CUT_NOT_DRAWN);
+        }
+        clears.clear();
+        layer.pieces.extend(pieces);
+    }
+    if !layer.erase_all(&clears, &mut cutter) {
+        note(&mut scene, CUT_NOT_DRAWN);
     }
     if file.image.negative {
         match inverted(&layer, &mut cutter) {
@@ -984,13 +1049,47 @@ fn composed(file: &GerberFile, options: &SceneOptions, compose: &Compose) -> Sce
             None => note(&mut scene, NEGATIVE_AS_POSITIVE),
         }
     }
+    let mut lost = false;
     scene.shapes = layer
         .pieces
         .into_iter()
-        .map(|p| match p {
-            Piece::Whole(s) => s,
-            Piece::Cut(r) => Shape::Region { pts: keyhole(r) },
+        .filter_map(|p| match p {
+            Piece::Whole(s) => Some(s),
+            Piece::Cut(r) => {
+                let pts = keyhole(r);
+                lost |= pts.is_none();
+                pts.map(|pts| Shape::Region { pts })
+            }
         })
         .collect();
+    if lost {
+        note(&mut scene, CUT_NOT_DRAWN);
+    }
     scene
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square(x: f64, side: f64, clockwise: bool) -> Vec<Pt> {
+        let mut ring = vec![(x, 0.0), (x + side, 0.0), (x + side, side), (x, side)];
+        if clockwise {
+            ring.reverse();
+        }
+        ring
+    }
+
+    #[test]
+    fn a_hole_with_no_outline_that_holds_it_is_told_and_not_lost() {
+        let outside = Region {
+            rings: vec![square(0.0, 10.0, false), square(20.0, 1.0, true)],
+        };
+        assert!(split(outside).is_none());
+        assert!(keyhole(vec![square(0.0, 10.0, false), square(20.0, 1.0, true)]).is_none());
+        let inside = Region {
+            rings: vec![square(0.0, 10.0, false), square(2.0, 1.0, true)],
+        };
+        assert_eq!(split(inside).map(|p| p.len()), Some(1));
+    }
 }

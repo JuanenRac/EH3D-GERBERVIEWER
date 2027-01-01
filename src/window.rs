@@ -8,7 +8,8 @@
 //! so everything here is tested as plain code.
 
 use crate::align::{
-    all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
+    all_empty, compare_boxes, copper_index, holes_outside, holes_without_copper, no_holes, role_of,
+    slots_outside, Role,
 };
 use crate::compose::{gerber_scene, Compose};
 use crate::diff::{compare, Difference, DEFAULT_RESOLUTION_MM};
@@ -21,7 +22,7 @@ use crate::looks_like_drill;
 use crate::measure::{min_clearance, narrowest_track, pad_centres};
 use crate::remember;
 use crate::ruler::{measure_points, Measurement, SnapIndex, SnapKind, Snapped, Unit};
-use crate::scene::{from_excellon, Bounds, Scene, SceneOptions, Shape};
+use crate::scene::{drill_scene, Bounds, Scene, SceneOptions, Shape};
 use crate::settings::Settings;
 use crate::svg::{attribute_color, attribute_label, default_color, render, Layer as SvgLayer};
 use crate::viewport::Viewport;
@@ -92,6 +93,10 @@ pub enum Status {
     },
     SameFile,
     NotSvg,
+    /// The picture is there already; asking for it again writes over it.
+    FileExists {
+        file: String,
+    },
     /// The layers of the job of a project were opened.
     ProjectOpened {
         name: String,
@@ -145,6 +150,7 @@ impl Status {
             }
             Status::SameFile => Msg::SameFile.tr(lang).to_string(),
             Status::NotSvg => Msg::NotSvg.tr(lang).to_string(),
+            Status::FileExists { file } => fill(Msg::FileExists.tr(lang), &[file.as_str()]),
             Status::ProjectOpened { name, layers } => fill(
                 Msg::ProjectOpened.tr(lang),
                 &[name.as_str(), layers.to_string().as_str()],
@@ -438,6 +444,12 @@ pub fn layer_warnings(layer: &LayerView, lang: Lang) -> Vec<Report> {
         .collect()
 }
 
+/// Whether a layer may not be the whole of what its file means: something is not drawn as it says, or the reader doubts the file.
+fn unsure(layer: &LayerView) -> bool {
+    let said: Vec<Diagnostic> = layer.warnings.iter().map(|(d, _)| d.clone()).collect();
+    !layer.scene.notes.is_empty() || crate::doubtful(&said)
+}
+
 /// The ruler of the window: two clicks on the selected layer.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RulerState {
@@ -534,7 +546,7 @@ pub fn layer_from_bytes(
             .filter(|d| d.severity == Severity::Error)
             .count();
         (
-            from_excellon(&file),
+            drill_scene(&file, arc_tolerance_mm),
             true,
             errors,
             grouped(&file.diagnostics),
@@ -588,6 +600,26 @@ pub fn layer_from_bytes(
         snaps: OnceCell::new(),
         bounds: OnceCell::new(),
     })
+}
+
+/// Reads the file of an open layer again, keeping what the person chose for it; the layer stays as it was when that fails.
+fn read_again(
+    layer: &mut LayerView,
+    lang: Lang,
+    arc_tolerance_mm: f64,
+    compose: Compose,
+) -> Result<(), String> {
+    let mut new = match &layer.job {
+        Some(job) => job_layer(job, lang, arc_tolerance_mm, compose)?,
+        None => read_layer(&layer.path, lang, arc_tolerance_mm, compose)?,
+    };
+    new.chosen = layer.chosen;
+    new.role = layer.role;
+    new.key = layer.key.take();
+    new.visible = layer.visible;
+    new.opacity = layer.opacity;
+    *layer = new;
+    Ok(())
 }
 
 /// The name a layer of a job is coloured by: its own when its extension says what it is, or one that says what the job says it is.
@@ -662,6 +694,8 @@ pub struct Window {
     pub comparison: Option<Comparison>,
     /// The file where the functions chosen by hand are remembered (see [`crate::remember`]); with none, the default, nothing is read or written.
     pub memory: Option<PathBuf>,
+    /// The picture that was there when it was last asked for: asked for again, it is written over.
+    replace_asked: Option<PathBuf>,
 }
 
 /// Two revisions compared.
@@ -688,6 +722,7 @@ impl Window {
             highlight: Vec::new(),
             comparison: None,
             memory: None,
+            replace_asked: None,
         }
     }
 
@@ -892,9 +927,8 @@ impl Window {
         let mut report = vec![first];
         report.extend(layer_warnings(old, self.lang));
         report.extend(layer_warnings(&new, self.lang));
-        // nothing found in files that are not drawn as they say proves nothing
-        let notes = !old.scene.notes.is_empty() || !new.scene.notes.is_empty();
-        if difference.is_same() && notes {
+        // nothing found in files that are not drawn as they say, or that may be cut short, proves nothing
+        if difference.is_same() && (unsure(old) || unsure(&new)) {
             report.push(Report::Inconclusive);
         }
         self.report = report;
@@ -952,13 +986,34 @@ impl Window {
                 if let Some(field) = self.fields.iter_mut().find(|f| f.key == "opacity") {
                     field.text = settings.default_opacity.to_string();
                 }
+                let composed_before = self.settings.compose();
                 self.settings = settings;
                 self.set_unit(self.settings.unit);
+                let again = self.settings.compose() != composed_before;
+                let arc = self.values().map_or(0.005, |v| v.arc_tolerance_mm);
+                let mut told = Vec::new();
                 let mut layers = std::mem::take(&mut self.layers);
                 for layer in &mut layers {
+                    // the shapes of a layer depend on how it is composed: it is read again, or said when it cannot be
+                    if again {
+                        if let Err(why) = read_again(layer, self.lang, arc, self.settings.compose())
+                        {
+                            told.push(Report::Finding {
+                                layer: layer.name.clone(),
+                                message: why,
+                            });
+                        }
+                    }
                     self.apply_settings(layer);
                 }
                 self.layers = layers;
+                if again {
+                    told.extend(self.all_warnings());
+                    self.report = told;
+                    self.highlight.clear();
+                    self.comparison = None;
+                    self.clear_ruler();
+                }
                 self.status = Status::SettingsLoaded {
                     name: file_name(path),
                 };
@@ -1068,13 +1123,26 @@ impl Window {
             return false;
         }
         let inputs: Vec<JobFile> = shown.iter().filter_map(|l| l.job.clone()).collect();
+        // what the picture does not show goes with it
+        let mut said = Vec::new();
+        for l in self.layers.iter().filter(|l| l.job.is_some()) {
+            if !l.visible {
+                said.push(format!("{}: hidden, not in the picture", l.name));
+                continue;
+            }
+            let doubts: Vec<Diagnostic> = l.warnings.iter().map(|(d, _)| d.clone()).collect();
+            if crate::doubtful(&doubts) {
+                said.push(format!("{}: may be cut short or in other units", l.name));
+            }
+            said.extend(l.scene.notes.iter().map(|n| format!("{}: {n}", l.name)));
+        }
         let pictures: Vec<SvgLayer> = shown.iter().map(|l| picture(l, values.opacity)).collect();
         let svg = render(&pictures, values.margin_mm).into_bytes();
         match eh3dfile::save_result(
             &eh3dfile::KIT,
             &project,
             &inputs,
-            &[("layers.svg".to_string(), svg)],
+            &eh3dfile::results(svg, &said),
         ) {
             Ok(notices) => {
                 self.report = notices.into_iter().map(Report::Notice).collect();
@@ -1392,20 +1460,28 @@ impl Window {
         let mut holes_checked = false;
         let layers: Vec<&LayerView> = self.layers.iter().filter(|l| !l.drill).collect();
         let roles: Vec<Role> = layers.iter().map(|l| l.role).collect();
-        if let Some(copper) =
-            copper_index(&roles, self.settings.copper_layer_by_role).map(|i| layers[i])
-        {
+        if let Some(i) = copper_index(&roles, self.settings.copper_layer_by_role) {
+            let copper = layers[i];
+            // the layer the holes are held against first, then every other copper layer
+            let mut coppers: Vec<&Scene> = vec![&copper.scene];
+            coppers.extend(
+                layers
+                    .iter()
+                    .enumerate()
+                    .filter(|(n, l)| *n != i && l.role == Role::Copper)
+                    .map(|(_, l)| &l.scene),
+            );
             for holes in self.layers.iter().filter(|l| l.drill) {
                 holes_checked = true;
                 findings.extend(holes_outside(&copper.scene, &holes.scene, &holes.name));
                 findings.extend(slots_outside(&copper.scene, &holes.scene, &holes.name));
+                if self.settings.holes_need_copper {
+                    findings.extend(holes_without_copper(&coppers, &holes.scene, &holes.name));
+                }
             }
         }
         // a layer that is not drawn as its file says, or whose file may be cut short, proves nothing about the others
-        let lossy = self.layers.iter().any(|l| {
-            let said: Vec<Diagnostic> = l.warnings.iter().map(|(d, _)| d.clone()).collect();
-            !l.scene.notes.is_empty() || crate::doubtful(&said)
-        });
+        let lossy = self.layers.iter().any(unsure);
         let holes_left = !holes_checked && self.layers.iter().any(|l| l.drill);
         let mut out = Vec::new();
         if findings.is_empty() {
@@ -1473,13 +1549,21 @@ impl Window {
             self.status = Status::SameFile;
             return false;
         }
+        if out.exists() && self.replace_asked.as_deref() != Some(out) {
+            self.replace_asked = Some(out.to_path_buf());
+            self.status = Status::FileExists {
+                file: file_name(out),
+            };
+            return false;
+        }
+        self.replace_asked = None;
         let pictures: Vec<SvgLayer> = self
             .layers
             .iter()
             .filter(|l| l.visible)
             .map(|l| picture(l, values.opacity))
             .collect();
-        match fs::write(out, render(&pictures, values.margin_mm)) {
+        match crate::write_atomic(out, &render(&pictures, values.margin_mm)) {
             Ok(()) => {
                 self.status = Status::Exported {
                     file: file_name(out),
@@ -1487,7 +1571,7 @@ impl Window {
                 true
             }
             Err(e) => {
-                self.status = Status::Failed(format!("{}: {e}", out.display()));
+                self.status = Status::Failed(e);
                 false
             }
         }
@@ -1500,7 +1584,8 @@ mod tests {
 
     const COPPER: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.5*%\n%ADD11R,2.0X1.0*%\nD10*\nX00000Y00000D02*\nX100000Y00000D01*\nX100000Y100000D01*\nD11*\nX50000Y50000D03*\nM02*\n";
     const SHIFTED: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.5*%\nD10*\nX300000Y300000D02*\nX400000Y300000D01*\nM02*\n";
-    const DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX009.000Y009.000\nX005.000Y005.000\nM30\n";
+    // one hole on the upright track and one on the rectangular pad
+    const DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX009.800Y009.000\nX005.000Y005.000\nM30\n";
     const FAR_DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX090.000Y090.000\nM30\n";
 
     fn scratch(tag: &str) -> PathBuf {
@@ -1794,6 +1879,20 @@ mod tests {
                 file: "layers.svg".into()
             }
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_picture_that_is_there_is_written_over_only_when_asked_for_again() {
+        let dir = scratch("export-again");
+        let out = file_in(&dir, "layers.svg", "kept");
+        let mut w = Window::new(Lang::En);
+        assert!(w.add_layer(&file_in(&dir, "top.gtl", COPPER)));
+        assert!(!w.export(&out));
+        assert!(matches!(w.status, Status::FileExists { .. }));
+        assert_eq!(fs::read_to_string(&out).unwrap(), "kept");
+        assert!(w.export(&out));
+        assert!(fs::read_to_string(&out).unwrap().starts_with("<svg"));
         let _ = fs::remove_dir_all(&dir);
     }
 

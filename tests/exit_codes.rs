@@ -106,3 +106,29 @@ fn an_opacity_above_one_ends_with_2_and_one_is_accepted() {
     assert_eq!(c, 0, "{e}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_words_of_a_file_name_do_not_change_the_exit_code() {
+    let (c, e) = code(&["info", "a needs b/none.gbr"]);
+    assert_eq!(c, 1, "{e}");
+    let (c, e) = code(&["info", "it must be from here.gbr"]);
+    assert_eq!(c, 1, "{e}");
+}
+
+#[test]
+fn a_settings_file_written_wrong_ends_with_2_whatever_the_fault() {
+    let cfg = format!("{}/exit-codes-twice.cfg", env!("CARGO_TARGET_TMPDIR"));
+    std::fs::write(&cfg, "unit = mm\nunit = mm\n").unwrap();
+    let (c, e) = code(&["info", "examples/sample.gtl", "--config", &cfg]);
+    assert_eq!(c, 2, "{e}");
+}
+
+#[test]
+fn the_version_is_said() {
+    let out = Command::new(BIN)
+        .arg("--version")
+        .output()
+        .expect("it runs");
+    assert!(out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains(env!("CARGO_PKG_VERSION")));
+}

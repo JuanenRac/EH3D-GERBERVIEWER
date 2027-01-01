@@ -69,13 +69,14 @@ fn the_window_says_that_a_file_may_be_cut() {
 #[test]
 fn render_and_check_with_exact_refuse_a_file_that_may_be_cut() {
     let cut = file("cut-exact.gtl", CUT);
-    let svg = file("cut-exact.svg", "");
+    let svg = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("doubts-cut-exact.svg");
+    let _ = std::fs::remove_file(&svg);
     let (code, _, e) = run(&["render", text(&svg), text(&cut), "--exact"]);
     assert_eq!(code, Some(1), "{e}");
     assert!(e.contains("may be cut short"), "{e}");
     assert_eq!(run(&["check", text(&cut), "--exact"]).0, Some(1));
     // without --exact they go on and say it
-    let (code, _, e) = run(&["render", text(&svg), text(&cut)]);
+    let (code, _, e) = run(&["render", text(&svg), text(&cut), "--replace"]);
     assert_eq!(code, Some(0), "{e}");
     assert!(e.contains("may be cut short"), "{e}");
 }
@@ -153,7 +154,8 @@ fn a_drill_file_read_by_supposing_its_format_is_doubtful() {
             "{name}: {:?}",
             read.diagnostics
         );
-        let svg = file(&format!("assumed-{name}.svg"), "");
+        let svg = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("doubts-{name}.svg"));
+        let _ = std::fs::remove_file(&svg);
         let (code, _, e) = run(&[
             "render",
             text(&svg),
@@ -191,4 +193,56 @@ fn a_check_with_a_part_that_could_not_be_looked_at_is_inconclusive() {
     assert!(w.check());
     assert!(w.report.contains(&Report::Inconclusive), "{:?}", w.report);
     assert!(!w.report.contains(&Report::Lined), "{:?}", w.report);
+}
+
+#[test]
+fn a_hole_inside_the_box_of_the_copper_but_with_no_copper_under_it_is_a_finding() {
+    let board = file("frame.gtl", BOARD);
+    // in the middle of the frame of tracks, where there is nothing
+    let holes = file(
+        "middle.drl",
+        "M48\nMETRIC\nT1C0.8\n%\nT1\nX020.000Y012.000\nM30\n",
+    );
+    let (code, out, e) = run(&["check", text(&board), text(&holes)]);
+    assert_eq!(code, Some(1), "{out}{e}");
+    assert!(e.contains("has no copper under it"), "{e}");
+    let off = file("no-copper.cfg", "holes_need_copper = no\n");
+    let (code, out, e) = run(&["check", text(&board), text(&holes), "--config", text(&off)]);
+    assert_eq!(code, Some(0), "{out}{e}");
+}
+
+#[test]
+fn the_window_does_not_call_two_cut_files_the_same() {
+    let mut w = Window::new(Lang::En);
+    let old = file("cut-old.gtl", CUT);
+    assert!(w.add_layer(&old));
+    assert!(w.compare_with(&file("cut-new.gtl", CUT)));
+    assert!(w.report.contains(&Report::Inconclusive), "{:?}", w.report);
+}
+
+#[test]
+fn settings_read_in_the_window_apply_to_the_layers_that_are_open() {
+    let mut w = Window::new(Lang::En);
+    let clear = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,4.0*%\n%ADD11C,1.0*%\nD10*\nX00000Y00000D03*\n%LPC*%\nD11*\nX00000Y00000D03*\nM02*\n";
+    assert!(w.add_layer(&file("reload.gtl", clear)));
+    assert!(w.layers[0].scene.notes.is_empty());
+    assert!(w.load_settings(&file("reload.cfg", "compose_layers = no\n")));
+    assert!(
+        !w.layers[0].scene.notes.is_empty(),
+        "{:?}",
+        w.layers[0].scene
+    );
+}
+
+#[test]
+fn the_routes_of_a_drill_file_are_drawn() {
+    // a slot routed 10 mm along x, and half a circle of radius 2 given by its radius
+    let text = "M48\nMETRIC\nT1C1.0\n%\nT1\nG00X000.000Y000.000\nM15\nG01X010.000Y000.000\nG03X010.000Y004.000A2.000\nM16\nM30\n";
+    let file = eh3d_parser_excellon::parse(text);
+    let s = eh3d_gerberviewer::scene::drill_scene(&file, 0.005);
+    assert!(s.notes.is_empty(), "{:?}", s.notes);
+    let b = s.bounds();
+    assert!((b.min_x + 0.5).abs() < 0.01, "{b:?}");
+    assert!((b.max_x - 12.5).abs() < 0.01, "{b:?}");
+    assert!((b.max_y - 4.5).abs() < 0.01, "{b:?}");
 }

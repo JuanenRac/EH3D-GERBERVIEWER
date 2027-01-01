@@ -18,7 +18,7 @@ if ! command -v cargo >/dev/null 2>&1; then
     echo "Rust is not installed. Get it from https://rustup.rs"
     exit 1
 fi
-if cargo build --release; then
+if cargo build --release --features gui; then
     echo
     echo "Build OK: ${CARGO_TARGET_DIR:-target}/release/eh3d-gerberview"
 else

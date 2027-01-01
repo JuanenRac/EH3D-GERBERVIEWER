@@ -30,6 +30,17 @@ pub mod settings;
 pub mod svg;
 pub mod window;
 
+/// Writes a file whole: beside it first and then renamed over it, so that a failure never leaves half a file in its place.
+pub fn write_atomic(path: &std::path::Path, text: &str) -> Result<(), String> {
+    let tmp = std::path::PathBuf::from(format!("{}.{}.tmp", path.display(), std::process::id()));
+    std::fs::write(&tmp, text)
+        .and_then(|()| std::fs::rename(&tmp, path))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("{}: {e}", path.display())
+        })
+}
+
 /// Whether a warning of a reader means that the shapes may not be the whole board or may have another size: the file has no end command (it may be cut), declares no units
 /// (millimetres are assumed), may be in inches, has a coordinate format or a zero suppression that had to be supposed, or has text after its end that was ignored.
 pub fn doubtful(diagnostics: &[eh3d_parser_gerber::Diagnostic]) -> bool {

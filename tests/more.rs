@@ -99,10 +99,11 @@ fn the_clearance_between_two_pads_is_the_gap_and_touching_or_overlapping_is_zero
     let apart = scene(vec![disc(0.0, 0.0, 1.0), disc(5.0, 0.0, 1.0)]);
     let (gap, i, j) = min_clearance(&apart).unwrap().unwrap();
     assert!((gap - 3.0).abs() < 1e-9 && (i, j) == (0, 1));
+    // touching and overlapping shapes are one piece of copper: there is no gap between them to measure
     let touching = scene(vec![disc(0.0, 0.0, 1.0), disc(2.0, 0.0, 1.0)]);
-    assert_eq!(min_clearance(&touching).unwrap().unwrap().0, 0.0);
+    assert_eq!(min_clearance(&touching), Ok(None));
     let overlapping = scene(vec![disc(0.0, 0.0, 1.0), disc(1.0, 0.0, 1.0)]);
-    assert_eq!(min_clearance(&overlapping).unwrap().unwrap().0, 0.0);
+    assert_eq!(min_clearance(&overlapping), Ok(None));
 }
 
 #[test]
@@ -116,12 +117,21 @@ fn the_clearance_looks_at_tracks_as_capsules_and_names_the_closest_pair() {
     let (gap, i, j) = min_clearance(&s).unwrap().unwrap();
     assert!((gap - 0.8).abs() < 1e-9, "{gap}");
     assert_eq!((i, j), (0, 2));
-    // crossing tracks are 0 apart
+    // crossing tracks are one piece
     let x = scene(vec![
         stroke(0.0, 0.0, 4.0, 4.0, 0.1),
         stroke(0.0, 4.0, 4.0, 0.0, 0.1),
     ]);
-    assert_eq!(min_clearance(&x).unwrap().unwrap().0, 0.0);
+    assert_eq!(min_clearance(&x), Ok(None));
+    // a track that turns a corner does not hide the gap to the track next to it
+    let bent = scene(vec![
+        stroke(0.0, 0.0, 10.0, 0.0, 0.2),
+        stroke(10.0, 0.0, 10.0, 5.0, 0.2),
+        stroke(0.0, 0.4, 9.6, 0.4, 0.2),
+    ]);
+    let (gap, _, j) = min_clearance(&bent).unwrap().unwrap();
+    assert!((gap - 0.2).abs() < 1e-9, "{gap}");
+    assert_eq!(j, 2);
 }
 
 #[test]

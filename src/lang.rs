@@ -42,6 +42,7 @@ pub enum Msg {
     BadValue,
     SameFile,
     NotSvg,
+    FileExists,
     TooLarge,
     Incomplete,
     NothingToDraw,
@@ -100,7 +101,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 87] = [
+    pub const ALL: [Msg; 88] = [
         Msg::Open,
         Msg::Export,
         Msg::Measure,
@@ -133,6 +134,7 @@ impl Msg {
         Msg::BadValue,
         Msg::SameFile,
         Msg::NotSvg,
+        Msg::FileExists,
         Msg::TooLarge,
         Msg::Incomplete,
         Msg::NothingToDraw,
@@ -513,6 +515,16 @@ impl Msg {
                 "图片文件名必须以 .svg 结尾",
                 "O ficheiro da imagem deve terminar em .svg",
             ],
+            Msg::FileExists => [
+                "{} is there already. Ask for it again to write over it.",
+                "{} ya existe. Vuelva a pedirlo para escribir encima.",
+                "{} ist schon vorhanden. Erneut anfordern, um sie zu überschreiben.",
+                "{} existe déjà. Redemandez-le pour l’écraser.",
+                "{} esiste già. Richiederlo di nuovo per sovrascriverlo.",
+                "{} はすでにあります。上書きするにはもう一度実行してください。",
+                "{} 已经存在。再次执行即可覆盖。",
+                "{} já existe. Peça de novo para escrever por cima.",
+            ],
             Msg::TooLarge => [
                 "{0}: the file is above the limit ({1} against {2})",
                 "{0}: el archivo supera el límite ({1} frente a {2})",
@@ -584,14 +596,14 @@ impl Msg {
                 "Menor folga: {0} mm entre as formas {1} e {2}",
             ],
             Msg::ReportFew => [
-                "Fewer than two pads or tracks",
-                "Menos de dos pads o pistas",
-                "Weniger als zwei Pads oder Leiterbahnen",
-                "Moins de deux pastilles ou pistes",
-                "Meno di due pad o piste",
-                "パッドまたはトラックが2つ未満",
-                "少于两个焊盘或走线",
-                "Menos de dois pads ou pistas",
+                "Fewer than two separate pads or tracks to compare",
+                "Menos de dos pads o pistas separados que comparar",
+                "Weniger als zwei getrennte Pads oder Leiterbahnen zum Vergleichen",
+                "Moins de deux pastilles ou pistes séparées à comparer",
+                "Meno di due pad o piste separati da confrontare",
+                "比較できる離れたパッドまたはトラックが2つ未満",
+                "可比较的相互分离的焊盘或走线少于两个",
+                "Menos de dois pads ou pistas separados para comparar",
             ],
             Msg::ReportPads => [
                 "{0} pads",

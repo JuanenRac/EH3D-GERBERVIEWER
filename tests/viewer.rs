@@ -248,12 +248,10 @@ fn the_smallest_gap_between_two_tracks_is_measured_edge_to_edge() {
         "tracks 3 mm apart and 1 mm wide leave 2 mm, got {gap}"
     );
     let crossing = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,1.0*%\nD10*\nX00000Y00000D02*\nX100000Y100000D01*\nX00000Y100000D02*\nX100000Y00000D01*\nM02*\n";
+    // two tracks that cross are one piece of copper: there is no gap between them to measure
     assert_eq!(
-        min_clearance(&from_gerber(&eh3d_parser_gerber::parse(crossing)))
-            .unwrap()
-            .unwrap()
-            .0,
-        0.0
+        min_clearance(&from_gerber(&eh3d_parser_gerber::parse(crossing))),
+        Ok(None)
     );
     assert_eq!(
         min_clearance(&from_gerber(&eh3d_parser_gerber::parse(
@@ -462,14 +460,14 @@ fn a_hole_that_touches_the_edge_of_the_copper_is_inside_and_one_beyond_it_is_not
 }
 
 #[test]
-fn collinear_overlapping_and_touching_tracks_leave_no_gap_and_parallel_ones_leave_the_exact_gap() {
+fn collinear_overlapping_and_touching_tracks_are_one_piece_and_parallel_ones_leave_the_exact_gap() {
     let overlap = strokes(&[
         ((0.0, 0.0), (10.0, 0.0), 0.2),
         ((5.0, 0.0), (15.0, 0.0), 0.2),
     ]);
-    assert_eq!(min_clearance(&overlap).unwrap().unwrap().0, 0.0);
+    assert_eq!(min_clearance(&overlap), Ok(None));
     let end_to_end = strokes(&[((0.0, 0.0), (5.0, 0.0), 0.2), ((5.0, 0.0), (9.0, 3.0), 0.2)]);
-    assert_eq!(min_clearance(&end_to_end).unwrap().unwrap().0, 0.0);
+    assert_eq!(min_clearance(&end_to_end), Ok(None));
     let parallel = strokes(&[
         ((0.0, 0.0), (10.0, 0.0), 0.2),
         ((2.0, 1.0), (8.0, 1.0), 0.4),

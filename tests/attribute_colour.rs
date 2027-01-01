@@ -87,6 +87,7 @@ fn render(layer: &str, cfg: Option<&str>) -> String {
         env!("CARGO_TARGET_TMPDIR"),
         cfg.is_some()
     );
+    let _ = std::fs::remove_file(&out);
     let mut args = vec!["render".to_string(), out.clone(), layer.to_string()];
     if let Some(c) = cfg {
         args.push("--config".into());

@@ -10,6 +10,8 @@
 //! counted, not a failure.
 
 use eh3d_corpus_private::{files_in, require_samples, short_hash, skip_unless_corpus};
+use eh3d_gerberviewer::compose::{gerber_scene, Compose};
+use eh3d_gerberviewer::scene::SceneOptions;
 use std::path::PathBuf;
 
 fn samples(root: &std::path::Path, exts: &[&str]) -> Vec<PathBuf> {
@@ -36,6 +38,11 @@ fn run(test: &str, files: &[PathBuf], read: impl Fn(&[u8]) -> bool + std::panic:
         }
     }
     require_samples(test, done, unreadable);
+    println!("{test}: {} samples read, {refused} refused", done - refused);
+    assert!(
+        refused * 2 <= done,
+        "{refused} of {done} samples were refused: more than half"
+    );
     assert!(
         panics.is_empty(),
         "{} of {done} samples made the reader panic ({refused} refused): {}",
@@ -57,7 +64,13 @@ fn every_gerber_sample_of_the_private_collection_is_read_without_a_panic() {
     run(
         "every_gerber_sample_of_the_private_collection_is_read_without_a_panic",
         &files,
-        |bytes| eh3d_parser_gerber::parse_bytes(bytes).is_ok(),
+        |bytes| match eh3d_parser_gerber::parse_bytes(bytes) {
+            Ok(file) => {
+                let _ = gerber_scene(&file, &SceneOptions::default(), &Compose::default());
+                true
+            }
+            Err(_) => false,
+        },
     );
 }
 

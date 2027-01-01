@@ -407,3 +407,27 @@ fn a_layer_with_a_hostile_name_does_not_get_into_the_markup_of_the_picture() {
     assert!(!svg.contains("a&lt;'"), "{svg}");
     assert!(svg.contains("a&amp;lt;'.gbr"), "{svg}");
 }
+
+#[test]
+fn a_cut_layer_of_a_project_is_refused_with_exact_and_told_without() {
+    let dir = tempfile::tempdir().unwrap();
+    // the same copper with no end command
+    let cut = COPPER.replace("M02*\n", "");
+    let path = project(dir.path(), &cut);
+    let run = |args: &[&str]| {
+        Command::new(BIN)
+            .arg("project")
+            .args(args)
+            .output()
+            .expect("it runs")
+    };
+    let file = path.to_str().unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let refused = run(&["render", file, "--exact"]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    assert_eq!(run(&["render", file]).status.code(), Some(0));
+    let told = run(&["info", file]);
+    let told = String::from_utf8_lossy(&told.stdout);
+    assert!(told.contains("warning of the picture: "), "{told}");
+}

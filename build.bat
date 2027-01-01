@@ -12,20 +12,24 @@ if not defined PRETTY_RUN if exist "%~dp0tools\pretty_run.py" (
 rem PRETTY_RUN_END
 rem Builds EH3D-GERBERVIEWER (release).
 cd /d "%~dp0"
+set "RC=0"
 set "TARGET_DIR=target"
 if defined CARGO_TARGET_DIR set "TARGET_DIR=%CARGO_TARGET_DIR%"
 where cargo >nul 2>nul
 if errorlevel 1 (
     echo Rust is not installed. Get it from https://rustup.rs
+    set "RC=1"
     goto :end
 )
-cargo build --release
+cargo build --release --features gui
 if errorlevel 1 (
     echo.
     echo Build FAILED.
+    set "RC=1"
 ) else (
     echo.
     echo Build OK: %TARGET_DIR%\release\eh3d-gerberview.exe
 )
 :end
 if not defined NOPAUSE pause
+exit /b %RC%

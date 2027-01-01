@@ -4,8 +4,31 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed (build and documents)
+
+- **A pull request that changes only documents runs the tests** that read them.
+- **`build.bat` ends with an error when the build fails**, and both build scripts build the program with its window, as the releases do.
+- **The documents say what the program does:** there are no macOS binaries, the limits of the threat model, the exit code in the example settings file and the version of the shared library are corrected.
+- The tools shared by the repositories are up to date.
+- The test over a private collection of boards also composes each layer, and fails when more than half of the samples are refused.
+
+### Added
+
+- **The routes of a drill file are drawn** (`M15` / `G01` / `G02` / `G03` / `M16`) as tracks of the width of the tool, and checked against the copper like slots. They were only noted.
+
 ### Fixed
 
+- **A plane with thousands of clearances is cut:** the clear shapes that follow each other are taken away together, and one cut may hold ten edges for each cut of `compose_max_cuts` (a million with the usual setting). A plane with more than a few hundred holes came out solid after half a minute or more.
+- **`render` cannot destroy a file:** the picture must end in `.svg`, and one that is there is written over only with `--replace`. A layer given in the place of the picture (`.ger`, `.pho`, `.art`, `.nc`, `.txt`) was replaced by the picture.
+- **The window asks before it writes over a picture** (asking for it again writes it) and writes it whole, through a file beside it.
+- **The holes are held against the copper itself:** `check` and the window tell a hole that is inside the box of the copper and has no copper under it (at its centre or round its rim, in any copper layer), as a drill file that is shifted or mirrored does. The setting `holes_need_copper = no` leaves only the box, for boards with mounting holes in the same file.
+- **The smallest gap of `measure` is between separate pieces of copper:** pads and tracks that touch (also through a rectangular pad or a region) are one piece. Any track with a corner gave 0.000.
+- **Two files that may be cut short are not called the same:** the comparison of the window says it is inconclusive, as `diff` does.
+- **`project render` tells what its picture does not show:** it takes `--exact`, `--config`, `--max-bytes` and `--arc-tolerance` like `render`, and what is not drawn exactly, may be cut short or is hidden in the window is kept beside the picture (`warnings.txt`) and shown by `project info`.
+- **Settings read in the window apply to the open layers:** when the way of composing changes, they are read again.
+- **The exit code no longer depends on the words of a file name,** and a settings file written wrong ends with 2 whatever the fault.
+- **`--version`** says the version, and `gap` says when both layers are the same file.
+- **A hole that cannot be placed is told:** a cut whose hole has no outline to hold it no longer loses the hole in silence; the shape is left out and the layer says it.
 - **What could not be taken away is no longer drawn as copper:** when a clear shape, a hole of an aperture or the inversion of a negative image could not be made (the limit of cuts, or a shape the booleans refuse), the shape stayed whole. It is now left out and the layer says `a shape that could not be cut is not drawn`, in the eight languages in the window.
 
 ## [0.2.1] - Pending changes of the viewer

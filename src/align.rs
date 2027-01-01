@@ -5,7 +5,12 @@
 // =============================================================================
 //! Do the layers of a board line up? The boxes of the layers are compared, and the holes of the drill file must lie inside the copper.
 
+use crate::gap::Prim;
 use crate::scene::{Bounds, Scene, Shape};
+
+/// How far past the rim of a hole copper is still taken to be its own, in millimetres: a pad drawn with the hole cut out of it is
+/// only there round the hole.
+const RIM_MM: f64 = 0.05;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finding {
@@ -115,6 +120,65 @@ pub fn holes_outside(copper: &Scene, holes: &Scene, layer: &str) -> Vec<Finding>
             layer: layer.to_string(),
             message: format!(
                 "the hole of {:.2} mm at ({x:.3}, {y:.3}) is not inside the copper",
+                r * 2.0
+            ),
+        })
+        .collect()
+}
+
+/// The holes (discs) that lie inside the box of the first layer of `copper` and yet touch no copper of any of its layers, at their
+/// centre or round their rim, as one finding each: a drill file that is shifted or mirrored fits in the box. The holes outside the
+/// box are told by [`holes_outside`]. A hole with no copper may be a mounting hole.
+pub fn holes_without_copper(copper: &[&Scene], holes: &Scene, layer: &str) -> Vec<Finding> {
+    let Some(first) = copper.first() else {
+        return Vec::new();
+    };
+    let area = first.bounds();
+    let shapes: Vec<(Prim, [f64; 4])> = copper
+        .iter()
+        .flat_map(|scene| scene.shapes.iter())
+        .filter_map(|shape| Prim::of(shape).ok())
+        .map(|p| {
+            let b = p.bbox();
+            (p, b)
+        })
+        .collect();
+    let on_copper = |x: f64, y: f64, r: f64| {
+        let reach = r + RIM_MM;
+        let near: Vec<&Prim> = shapes
+            .iter()
+            .filter(|(_, b)| {
+                x + reach >= b[0] && x - reach <= b[2] && y + reach >= b[1] && y - reach <= b[3]
+            })
+            .map(|(p, _)| p)
+            .collect();
+        let rim = (0..8).map(|k| {
+            let a = std::f64::consts::TAU * f64::from(k) / 8.0;
+            (x + reach * a.cos(), y + reach * a.sin())
+        });
+        std::iter::once((x, y))
+            .chain(rim)
+            .any(|point| near.iter().any(|p| p.contains(point)))
+    };
+    holes
+        .shapes
+        .iter()
+        .filter_map(|s| match s {
+            Shape::Disc { x, y, r } => Some((*x, *y, *r)),
+            _ => None,
+        })
+        .filter(|(x, y, r)| {
+            !area.is_empty()
+                && x - r >= area.min_x
+                && x + r <= area.max_x
+                && y - r >= area.min_y
+                && y + r <= area.max_y
+                && !on_copper(*x, *y, *r)
+        })
+        .map(|(x, y, r)| Finding {
+            layer: layer.to_string(),
+            message: format!(
+                "the hole of {:.2} mm at ({x:.3}, {y:.3}) has no copper under it",
                 r * 2.0
             ),
         })

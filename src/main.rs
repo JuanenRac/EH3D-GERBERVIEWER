@@ -10,7 +10,8 @@
 mod cli_args;
 
 use eh3d_gerberviewer::align::{
-    all_empty, compare_boxes, copper_index, holes_outside, no_holes, role_of, slots_outside, Role,
+    all_empty, compare_boxes, copper_index, holes_outside, holes_without_copper, no_holes, role_of,
+    slots_outside, Role,
 };
 use eh3d_gerberviewer::compose::{gerber_scene, Compose};
 use eh3d_gerberviewer::diff::{compare, DEFAULT_RESOLUTION_MM};
@@ -20,12 +21,12 @@ use eh3d_gerberviewer::gap::layer_gap;
 use eh3d_gerberviewer::lang::Msg;
 use eh3d_gerberviewer::measure::{min_clearance, min_track_width, pad_centres};
 use eh3d_gerberviewer::ruler::{ruler, Unit};
-use eh3d_gerberviewer::scene::{from_excellon, Scene, SceneOptions};
+use eh3d_gerberviewer::scene::{drill_scene, Scene, SceneOptions};
 use eh3d_gerberviewer::settings::Settings;
 use eh3d_gerberviewer::svg::{default_color, render, Layer};
 use eh3d_gerberviewer::window::job_layer;
+use eh3d_gerberviewer::write_atomic;
 use std::env;
-use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -80,15 +81,16 @@ fn too_large(size: usize, limit: usize) -> String {
 
 const HELP: &str = "eh3d-gerberview: a light viewer of Gerber layers and drill files
 
-  eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact]   draw the layers in one SVG picture
+  eh3d-gerberview render OUT.svg LAYER... [--opacity 0.8] [--margin 2] [--exact] [--replace]   draw the layers in one SVG picture (--replace writes over a picture that is there)
   eh3d-gerberview info LAYER...                                          size, shapes and what was not drawn
   eh3d-gerberview measure LAYER                                          narrowest track and smallest gap between pads and tracks
   eh3d-gerberview check LAYER... [--tolerance 0.5] [--exact]             do the layers line up? are the holes inside the copper? (ends with 1 when they do not, or it is inconclusive)
   eh3d-gerberview ruler LAYER X0 Y0 X1 Y1 [--unit mm|in|mil] [--snap-tolerance 0.15] [--config FILE]   distance and angle between two points, caught by the nearest vertex or pad centre
+  eh3d-gerberview --version                                              the version of the program
   eh3d-gerberview gap LAYER_A LAYER_B [--min MM] [--config FILE]         smallest gap between a shape of one layer and a shape of the other (ends with 1 when it is below --min)
   eh3d-gerberview diff OLD NEW [--resolution 0.05] [--out PICTURE.svg] [--config FILE]   what a newer revision of a layer adds and removes (ends with 1 when they differ)
   eh3d-gerberview project info FILE.eh3d                                 the job of a project, the picture kept in it and whether it is out of date (then it ends with 1)
-  eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2]   draw the layers of the job and keep the picture in the branch gerberviewer/ of the project
+  eh3d-gerberview project render FILE.eh3d [--opacity 0.85] [--margin 2] [--exact] [--config FILE]   draw the layers of the job and keep the picture (and what it does not show exactly) in the branch gerberviewer/ of the project
   eh3d-gerberview [gui] [LAYER...]                                       the window (a build with --features gui): with no arguments, or with a single layer, it opens; the commands above never open it
   eh3d-gerberview gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
 
@@ -109,7 +111,8 @@ arcs are followed, 0.005 by default).
 A LAYER is a Gerber file (.gtl .gbl .gts .gbs .gto .gbo .gtp .gbp .gko .gm1 .gbr ...) or a drill file (.drl .ncd .xln .exc).";
 
 /// Every option of a command (the options of the reading are taken before).
-const ALL_OPTIONS: [&str; 11] = [
+const ALL_OPTIONS: [&str; 12] = [
+    "--replace",
     "--opacity",
     "--margin",
     "--tolerance",
@@ -126,7 +129,14 @@ const ALL_OPTIONS: [&str; 11] = [
 /// The settings of the file that `--config` names, or the defaults.
 fn settings_of(args: &mut Vec<String>) -> Result<Settings, String> {
     match cli_args::flag(args, "--config")? {
-        Some(path) => Settings::load(Path::new(&path)),
+        // what a settings file says wrong is a wrong use; one that cannot be read is a failure of the work
+        Some(path) => Settings::load(Path::new(&path)).map_err(|e| {
+            if Path::new(&path).is_file() {
+                format!("{e} (see help)")
+            } else {
+                e
+            }
+        }),
         None => Ok(Settings::default()),
     }
 }
@@ -221,7 +231,7 @@ fn load_kind(path: &str, opts: &Reading) -> Result<(Scene, bool, Role), String> 
     if is_drill(path) || eh3d_gerberviewer::looks_like_drill(&text) {
         let file = eh3d_parser_excellon::parse(&text);
         report(path, &file.diagnostics)?;
-        let mut scene = from_excellon(&file);
+        let mut scene = drill_scene(&file, opts.arc_tolerance_mm);
         if eh3d_gerberviewer::doubtful(&file.diagnostics) {
             scene.notes.push(DOUBT.to_string());
         }
@@ -333,17 +343,6 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Written beside and renamed, so that a file is never left half written.
-fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
-    let tmp = std::path::PathBuf::from(format!("{}.tmp", path.display()));
-    fs::write(&tmp, text)
-        .and_then(|()| fs::rename(&tmp, path))
-        .map_err(|e| {
-            let _ = fs::remove_file(&tmp);
-            format!("{}: {e}", path.display())
-        })
-}
-
 /// The shapes that the narrowest track and the smallest gap of one layer do not look at.
 fn not_compared(scene: &Scene) -> usize {
     use eh3d_gerberviewer::scene::Shape;
@@ -364,6 +363,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let cmd = args.remove(0);
+    if cmd == "--version" {
+        cli_args::finish(&args, 0)?;
+        println!("eh3d-gerberview {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if cmd == "gui" {
         // the window takes layers only
         if args.iter().any(|a| a == "--help" || a == "-h") {
@@ -407,7 +411,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     }
     // an option of another command is a wrong use, not a layer that cannot be read
     let takes: &[&str] = match cmd.as_str() {
-        "render" => &["--opacity", "--margin", "--exact", "--config", "--function"],
+        "render" => &[
+            "--opacity",
+            "--margin",
+            "--exact",
+            "--config",
+            "--function",
+            "--replace",
+        ],
         "check" => &["--tolerance", "--exact", "--config", "--function"],
         "diff" => &["--resolution", "--out", "--config"],
         "ruler" => &["--unit", "--snap-tolerance", "--config"],
@@ -426,6 +437,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
     }
     let exact = cli_args::switch(&mut args, "--exact");
+    let replace = cli_args::switch(&mut args, "--replace");
     // the settings of a file apply to every command that reads layers
     let mut configured = None;
     if matches!(
@@ -519,6 +531,25 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
                     "render: {out} is a project (.eh3d), not a picture; `project render` keeps a picture inside it"
                 ));
             }
+            // whatever the name of a layer is, the picture is only ever a .svg file, and one that is there is kept unless asked
+            if Path::new(&out)
+                .extension()
+                .is_none_or(|e| !e.eq_ignore_ascii_case("svg"))
+            {
+                return Err(format!(
+                    "render: {out} must be a .svg picture, not a layer or another file; the output file comes first (see help)"
+                ));
+            }
+            if !replace
+                && Path::new(&out).exists()
+                && !args
+                    .iter()
+                    .any(|p| same_file(Path::new(p), Path::new(&out)))
+            {
+                return Err(format!(
+                    "render: {out} is there already; --replace writes over it"
+                ));
+            }
             let by_attribute = configured.as_ref().is_none_or(|s| s.colour_by_attribute);
             all_named(&chosen, &args)?;
             let layers = args
@@ -597,7 +628,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             }
             match min_clearance(&s)? {
                 Some((g, i, j)) => println!("smallest gap: {g:.3} mm between shapes {i} and {j}"),
-                None => println!("fewer than two pads or tracks"),
+                None => println!("fewer than two separate pads or tracks to compare"),
             }
             println!("{} pads", pad_centres(&s).len());
             Ok(())
@@ -655,6 +686,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let a = load_drawable(&args[0], &opts)?;
             let b = load_drawable(&args[1], &opts)?;
             say_notes([(args[0].as_str(), &a), (args[1].as_str(), &b)].into_iter());
+            if same_file(Path::new(&args[0]), Path::new(&args[1])) {
+                eprintln!("note: both are the same file: every shape is compared with itself and the gap is 0");
+            }
             let report = layer_gap(&a, &b, settings.max_gap_pairs)?;
             if report.skipped > 0 {
                 eprintln!(
@@ -736,10 +770,22 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             let settings = configured.unwrap_or_default();
             if let Some(i) = copper_index(&roles, settings.copper_layer_by_role) {
                 let copper = &layers[i].2;
+                // the layer the holes are held against first, then every other copper layer
+                let mut coppers: Vec<&Scene> = vec![copper];
+                coppers.extend(
+                    layers
+                        .iter()
+                        .enumerate()
+                        .filter(|(n, (_, _, _, r))| *n != i && *r == Role::Copper)
+                        .map(|(_, (_, _, s, _))| s),
+                );
                 for (name, _, holes, _) in scenes.iter().filter(|(_, d, _, _)| *d) {
                     holes_checked = true;
                     findings.extend(holes_outside(copper, holes, name));
                     findings.extend(slots_outside(copper, holes, name));
+                    if settings.holes_need_copper {
+                        findings.extend(holes_without_copper(&coppers, holes, name));
+                    }
                 }
             } else if !layers.is_empty() && scenes.iter().any(|(_, d, _, _)| *d) {
                 eprintln!(
@@ -769,7 +815,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             // shapes that are not the ones of the file say nothing about whether the layers line up
             if !lossy {
                 match (boxes.len() >= 2, holes_checked) {
-                    (true, _) => println!("the layers line up"),
+                    (true, false) => println!("the layers line up"),
+                    (true, true) => {
+                        println!("the layers line up");
+                        println!("the holes are inside the copper");
+                    }
                     (false, true) => println!(
                         "there are no layers to compare (fewer than two Gerber layers); the holes are inside the copper"
                     ),
@@ -812,6 +862,16 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
             for line in lines {
                 println!("{line}");
             }
+            if state.results.iter().any(|r| r == eh3dfile::WARNINGS_FILE) {
+                let said = eh3dfile::read_result(
+                    &eh3dfile::KIT,
+                    Path::new(&args[0]),
+                    eh3dfile::WARNINGS_FILE,
+                )?;
+                for line in String::from_utf8_lossy(&said).lines() {
+                    println!("warning of the picture: {line}");
+                }
+            }
             if state.out_of_date {
                 return Err(eh3dfile::out_of_date_message(&eh3dfile::KIT));
             }
@@ -823,6 +883,21 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
                 return Err(format!("--opacity {opacity} must be from 0 to 1"));
             }
             let margin = flag(&mut args, "--margin", 2.0)?;
+            let exact = cli_args::switch(&mut args, "--exact");
+            let max_bytes = flag(
+                &mut args,
+                "--max-bytes",
+                eh3d_parser_gerber::InputLimits::default().max_bytes as f64,
+            )? as usize;
+            let arc = flag(
+                &mut args,
+                "--arc-tolerance",
+                eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM,
+            )?;
+            if !(0.0001..=1.0).contains(&arc) {
+                return Err(format!("--arc-tolerance {arc} must be from 0.0001 to 1 mm"));
+            }
+            let compose = settings_of(&mut args)?.compose();
             cli_args::finish(&args, 1)?;
             let file = Path::new(args.first().ok_or(USAGE)?);
             let job = eh3dfile::read_job(
@@ -840,10 +915,27 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
                 return Err("the job of the project has no layer to draw".into());
             }
             let lang = eh3d_gerberviewer::lang::Lang::En;
-            let arc = eh3d_gerberviewer::scene::DEFAULT_ARC_TOLERANCE_MM;
             let mut layers = Vec::new();
+            let mut said = Vec::new();
             for f in &job {
-                let view = job_layer(f, lang, arc, Compose::default())?;
+                if f.bytes.len() > max_bytes {
+                    return Err(format!(
+                        "{}: {}",
+                        f.file_name(),
+                        too_large(f.bytes.len(), max_bytes)
+                    ));
+                }
+                let view = job_layer(f, lang, arc, compose)?;
+                let doubts: Vec<_> = view.warnings.iter().map(|(d, _)| d.clone()).collect();
+                if eh3d_gerberviewer::doubtful(&doubts) {
+                    said.push(format!("{}: {DOUBT}", view.name));
+                }
+                said.extend(
+                    view.scene
+                        .notes
+                        .iter()
+                        .map(|n| format!("{}: {n}", view.name)),
+                );
                 for (d, count) in &view.warnings {
                     eprintln!(
                         "{}: line {}: warning: {} [{}] (x{count})",
@@ -859,13 +951,15 @@ fn project(mut args: Vec<String>) -> Result<(), String> {
                 });
             }
             say_notes(layers.iter().map(|l| (l.name.as_str(), &l.scene)));
+            if exact && !said.is_empty() {
+                return Err(format!(
+                    "project render: a layer is not drawn exactly or may be cut short; nothing was written: {}",
+                    said.join("; ")
+                ));
+            }
             let svg = render(&layers, margin).into_bytes();
-            let notices = eh3dfile::save_result(
-                &eh3dfile::KIT,
-                file,
-                &job,
-                &[("layers.svg".to_string(), svg)],
-            )?;
+            let notices =
+                eh3dfile::save_result(&eh3dfile::KIT, file, &job, &eh3dfile::results(svg, &said))?;
             for notice in notices {
                 eprintln!("note: {notice}");
             }
@@ -955,20 +1049,29 @@ fn main() -> ExitCode {
     if let Some(layers) = window_request(&args) {
         return open_window(layers);
     }
-    match run(args) {
+    match run(args.clone()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: {e}");
-            ExitCode::from(exit_code(&e))
+            ExitCode::from(exit_code(&e, &args))
         }
     }
 }
 
 /// The exit code of the convention of the suite for a run that ended badly: 2 when the command line was used wrongly (an unknown command, option or setting, or something it needs that is missing), 1 for a check that was not passed or a failure of the work itself.
-fn exit_code(message: &str) -> u8 {
+fn exit_code(message: &str, args: &[String]) -> u8 {
     // a check that ran and was not passed
     if message.starts_with("verification failed") {
         return 1;
+    }
+    // the names of files are taken out first: what is written in a name says nothing about the kind of error
+    let mut message = message.to_string();
+    for arg in args.iter().filter(|a| a.contains(['.', '/', '\\'])) {
+        message = message.replace(arg.as_str(), "");
+        let name = short(arg);
+        if name.contains('.') {
+            message = message.replace(&name, "");
+        }
     }
     const USAGE: [&str; 8] = [
         "unknown command",

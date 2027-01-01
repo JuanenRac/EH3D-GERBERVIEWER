@@ -17,6 +17,19 @@ pub use eh3d_project::manufacturing::{
     State, FORMAT, MAX_JOB_BYTES, MAX_JOB_FILES, RESULT_DIR, SOURCE_BRANCH,
 };
 
+/// The result that says what the picture of the branch does not show as the files say; absent when there is nothing to say.
+pub const WARNINGS_FILE: &str = "warnings.txt";
+
+/// The results of the viewer: the picture and, when there is anything to say about it, [`WARNINGS_FILE`].
+pub fn results(picture: Vec<u8>, warnings: &[String]) -> Vec<(String, Vec<u8>)> {
+    let mut results = vec![("layers.svg".to_string(), picture)];
+    if !warnings.is_empty() {
+        let text = warnings.join("\n") + "\n";
+        results.push((WARNINGS_FILE.to_string(), text.into_bytes()));
+    }
+    results
+}
+
 /// The branch of the viewer.
 pub const KIT: BranchKit<'static> = eh3d_project::manufacturing::kit(
     "gerberviewer",
