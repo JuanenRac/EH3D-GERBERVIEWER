@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.2] - Fuller composition, drill routes and a window that keeps answering (not tried on a screen)
+
+**Drawing and checks:** routes of drill files, planes with thousands of clearances, holes held against the copper and the smallest gap between separate pieces of copper.
+
+**Honest results:** what is not drawn exactly, may be cut short or could not be taken away is told.
+
+**Window and files:** it answers while a file is read, its messages are in eight languages and pictures are not written over without asking.
+
+The window changes were not tried on a screen.
+
 ### Added
 
 - **`compose_max_edges`** (1 000 000 by default): the most edges one cut of a clear shape may work on has a setting of its own; it was taken from `compose_max_cuts`.
