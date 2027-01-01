@@ -1585,7 +1585,7 @@ mod tests {
     const COPPER: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.5*%\n%ADD11R,2.0X1.0*%\nD10*\nX00000Y00000D02*\nX100000Y00000D01*\nX100000Y100000D01*\nD11*\nX50000Y50000D03*\nM02*\n";
     const SHIFTED: &str = "%FSLAX24Y24*%\n%MOMM*%\n%ADD10C,0.5*%\nD10*\nX300000Y300000D02*\nX400000Y300000D01*\nM02*\n";
     // one hole on the upright track and one on the rectangular pad
-    const DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX010.000Y009.000\nX005.000Y005.000\nM30\n";
+    const DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX009.800Y009.000\nX005.000Y005.000\nM30\n";
     const FAR_DRILL: &str = "M48\nMETRIC\nT1C0.8\n%\nT1\nX090.000Y090.000\nM30\n";
 
     fn scratch(tag: &str) -> PathBuf {
